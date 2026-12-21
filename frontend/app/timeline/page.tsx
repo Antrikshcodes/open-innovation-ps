@@ -70,12 +70,12 @@ function Evidence({ flag, focus }: { flag: Flag; focus: boolean }) {
 }
 
 const limit = 60;
-function Review({ session }: { session: string }) {
+function Review({ session, initial }: { session: string; initial: string }) {
   const { interval } = useSystem();
   const [page, move] = useState(0);
   const [focus, highlight] = useState(true);
   const [openOnly, filter] = useState(false);
-  const [selection, select] = useState("");
+  const [selection, select] = useState(initial);
   const [dialog, inspect] = useState("");
   const [notice, notify] = useState("");
   const view = useRef<HTMLDivElement>(null);
@@ -150,6 +150,12 @@ function Review({ session }: { session: string }) {
           </div>
         ))}
       </div>
+      {selection && !items?.some((item) => item.id === selection) && (
+        <p role="status" className="notice">
+          The selected alert is outside this view. Showing the first available
+          result.
+        </p>
+      )}
       {notice && (
         <div role="status" className="notice">
           <ClipboardCheck size={17} />
@@ -367,6 +373,7 @@ function Browser() {
   );
   const history = data?.history ?? [];
   const key = params.get("session") || history[0]?.id;
+  const initial = params.get("alert") || "";
   return (
     <>
       <Heading
@@ -395,7 +402,7 @@ function Browser() {
       </Heading>
       <ErrorBox error={error} retry={reload} />
       {key ? (
-        <Review key={key} session={key} />
+        <Review key={key + ":" + initial} session={key} initial={initial} />
       ) : data ? (
         <section className="panel">
           <Empty

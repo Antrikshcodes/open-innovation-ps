@@ -29,6 +29,7 @@ import { useSystem } from "./shell";
 import { Heading, ErrorBox, Badge } from "./common";
 import { Button } from "./ui/button";
 import { Blueprint } from "./blueprint";
+import ClipMoments from "./clip-moments";
 
 const src = (result: Result) => "data:image/jpeg;base64," + result.preview;
 
@@ -543,6 +544,9 @@ export default function Monitor({ visible }: { visible: boolean }) {
                     : (health?.sample_fps ?? "—") + " samples / second"}
                 </span>
               </div>
+              {phase === "Complete" && result && result.count > 0 && (
+                <ClipMoments result={result} />
+              )}
             </section>
             <div className="panel padded">
               <div className="row">
