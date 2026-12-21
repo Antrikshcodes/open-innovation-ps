@@ -1,6 +1,7 @@
 "use client";
 import {
   useEffect,
+  useRef,
   useState,
   createContext,
   useContext,
@@ -57,6 +58,27 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [collapsed, collapse] = useState(false),
     [open, show] = useState(false),
     [date, setDate] = useState("");
+  const menu = useRef<HTMLButtonElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const trigger = menu.current;
+    sidebar.current?.querySelector<HTMLElement>("[aria-current=page]")?.focus();
+    const dismiss = (e: KeyboardEvent) => {
+      if (e.key === "Escape") show(false);
+    };
+    const desktop = window.matchMedia("(min-width:961px)");
+    const resize = () => {
+      if (desktop.matches) show(false);
+    };
+    document.addEventListener("keydown", dismiss);
+    desktop.addEventListener("change", resize);
+    return () => {
+      document.removeEventListener("keydown", dismiss);
+      desktop.removeEventListener("change", resize);
+      trigger?.focus();
+    };
+  }, [open]);
   const [interval, setIntervalMs] = useState(5000);
   useEffect(() => {
     const refresh = () => {
@@ -95,6 +117,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           "shell" + (collapsed ? " collapsed" : "") + (open ? " open" : "")
         }
       >
+        <a className="skip-link" href="#workspace">
+          Skip to content
+        </a>
         {open && (
           <button
             className="mobile-backdrop"
@@ -102,7 +127,17 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             aria-label="Dismiss menu"
           />
         )}
-        <aside>
+        <aside ref={sidebar} id="sidebar" aria-label="SiteGuard navigation">
+          {open && (
+            <Button
+              variant="ghost"
+              className="mobile close-nav"
+              aria-label="Close menu"
+              onClick={() => show(false)}
+            >
+              <X />
+            </Button>
+          )}
           <Link href="/" className="brand" onClick={() => show(false)}>
             <svg
               width="32"
@@ -122,12 +157,16 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               SiteGuard <b>AI</b>
             </strong>
           </Link>
-          <nav>
+          <nav aria-label="Primary">
             {routes.map(({ href, label, icon: Icon }, i) => (
               <div key={href}>
-                {(i === 0 || i === 3) && (
+                {(i === 0 || i === 3 || i === 5) && (
                   <div className="nav-title">
-                    {i === 0 ? "Workspace" : "Management"}
+                    {i === 0
+                      ? "Operations"
+                      : i === 3
+                        ? "Site setup"
+                        : "Insights & settings"}
                   </div>
                 )}
                 <Link
@@ -171,7 +210,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
         </aside>
-        <div className="content">
+        <div className="content" inert={open}>
           <header className="row">
             <div className="inline">
               <Button
@@ -179,6 +218,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 size="icon"
                 className="desktop"
                 aria-label="Toggle sidebar"
+                aria-expanded={!collapsed}
+                aria-controls="sidebar"
                 onClick={() => collapse(!collapsed)}
               >
                 <PanelLeft />
@@ -188,6 +229,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 size="icon"
                 className="mobile"
                 aria-label="Toggle menu"
+                ref={menu}
+                aria-expanded={open}
+                aria-controls="sidebar"
                 onClick={() => show(!open)}
               >
                 {open ? <X /> : <Menu />}
@@ -215,7 +259,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               </Button>
             </div>
           </header>
-          <main>
+          <main id="workspace" tabIndex={-1}>
             {children}
             <Suspense>
               <Monitor visible={path === "/monitor"} />

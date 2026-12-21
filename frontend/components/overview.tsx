@@ -1,4 +1,5 @@
 "use client";
+import Loading from "@/app/loading";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -126,11 +127,7 @@ export default function Overview({
         </Heading>
       )}
       <ErrorBox error={error} retry={reload} />
-      {!s && !error && (
-        <div className="loading" role="status">
-          Loading site data…
-        </div>
-      )}
+      {!s && !error && <Loading />}
       {error && (
         <section className="scene">
           <Blueprint />
