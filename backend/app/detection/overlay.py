@@ -73,8 +73,13 @@ def gear_text(match, gear):
     return f"{prefix}{gear} {match['confidence']:.0%}"
 
 
-def annotate(frame, people, machines, zones):
+def annotate(frame, people, machines, zones, *, credit_rows=0):
     h, w = frame.shape[:2]
+    # Keep inference and zone coordinates in full-frame space. Clip only drawing.
+    original = frame
+    if 0 < credit_rows < h:
+        frame = frame[:-credit_rows]
+    usable = frame.shape[0]
     scale = min(0.59, max(0.38, w / 1900))
     row = round(40 * scale)
     subjects = [p["bbox"] for p in people]
@@ -91,8 +96,8 @@ def annotate(frame, people, machines, zones):
                 line = line[:-1]
             fitted.append(line)
         width = min(w, max(map(measure, fitted)) + 18)
-        height = min(h, len(lines) * row + 4)
-        rect = position(box, (width, height), (w, h), occupied, subjects)
+        height = min(usable, len(lines) * row + 4)
+        rect = position(box, (width, height), (w, usable), occupied, subjects)
         occupied.append(rect)
         x, y, right, bottom = rect
         cv2.rectangle(frame, (x, y), (right - 1, bottom - 1), INK, -1)
@@ -184,4 +189,4 @@ def annotate(frame, people, machines, zones):
         workers.append((box, [title, detail], color))
     for args in workers + labels:
         badge(*args)
-    return frame
+    return original

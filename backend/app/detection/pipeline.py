@@ -62,7 +62,13 @@ class Pipeline:
         )
         ok, encoded = cv2.imencode(
             ".jpg",
-            annotate(frame, people, machines, zones),
+            annotate(
+                frame,
+                people,
+                machines,
+                zones,
+                credit_rows=30 if self.camera_id == "training" else 0,
+            ),
             [cv2.IMWRITE_JPEG_QUALITY, 82],
         )
         if not ok:

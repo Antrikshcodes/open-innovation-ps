@@ -12,6 +12,20 @@ def test_label_collision_and_edges():
         assert 0 <= x < r <= 160 and 0 <= y < b <= 100
 
 
+def test_caption_protected_even_when_zone_reaches_lower_edge():
+    frame = np.full((240, 420, 3), 33, np.uint8)
+    zone = dict(
+        id="credit",
+        name="Test",
+        points=[(0, 0), (1, 0), (1, 1), (0, 1)],
+        reference="feet",
+        severity="High",
+    )
+    result = annotate(frame, [], [], [zone], credit_rows=30)
+    assert np.all(result[-30:] == 33)
+    assert np.any(result[:-30] != 33)
+
+
 def test_connector_for_gap_and_overlap():
     a = (5, 10, 25, 40)
     assert nearest(a, (30, 30, 45, 50)) == ((25, 35), (30, 35))
