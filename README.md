@@ -17,7 +17,7 @@ SiteGuard analyzes construction footage on a local workstation. Its **Risk timel
 | Goal | Start here |
 | --- | --- |
 | Present in three minutes | [Speaker script](docs/pitch/3-minute-pitch.md) and [submission descriptions](docs/pitch/submission-description.md) |
-| Run the product locally | [Preparation checklist](docs/pitch/demo-checklist.md) and [2:40 live walkthrough](docs/pitch/live-demo-script.md) |
+| Run the product locally | [One-command stage checklist](docs/demo-readiness-checklist.md) and [2:40 live walkthrough](docs/pitch/live-demo-script.md) |
 | Inspect the engineering | [Feature matrix](docs/pitch/feature-matrix.md) and [architecture diagram](docs/pitch/architecture-explanation.md) |
 | Challenge a claim | [Evidence audit](docs/pitch/claims-and-evidence.md) and [57 judge questions](docs/pitch/judge-qa.md) |
 
@@ -89,16 +89,16 @@ Open [SiteGuard](http://127.0.0.1:3000) and choose **Settings → Load and verif
 
 ## Hackathon quick start
 
-After setup, stop the development server before making the production build. Prepare the [optional Simuletic test reel](docs/DEMO.md) only for permitted noncommercial use. For an authorized recording, replace `--synthetic` with the quoted local path and select **Video upload** during the demo.
+After setup, stop the development server before making the production build. Prepare the [optional Simuletic test reel](docs/DEMO.md) only for permitted noncommercial use. For an authorized recording, replace `--synthetic` with the quoted local path, start with `bash scripts/start.sh --demo` and select **Video upload**.
 
 ```bash
 bash scripts/rehearse.sh --synthetic
-bash scripts/start.sh --demo
+bash scripts/start.sh --pitch
 ```
 
-Open the [isolated demo](http://127.0.0.1:3100) and check the **Local demo** label. In a second terminal at the repository root, run `bash scripts/check.sh --pitch` before the guided demonstration. It checks for an empty rehearsal, verifies the synthetic reel and loads the detector. Use `bash scripts/check.sh --demo` for an existing session or an approved upload without the reel. The API on 8100 uses local storage and the OpenCV CPU runtime. No cloud credentials are required. Prepare the reel and build before going offline.
+Open the [isolated demo](http://127.0.0.1:3100) and check the **Local demo** label. The pitch launcher checks for an empty rehearsal, verifies the synthetic reel and loads the detector. Wait for **Clean demo and verified reel**. On subsequent launches of a prepared build, only `bash scripts/start.sh --pitch` is necessary. Use `bash scripts/check.sh --demo` for an existing session or an approved upload without the reel. The API on 8100 uses local storage and the OpenCV CPU runtime. No cloud credentials are required. Prepare the reel and build before going offline.
 
-Choose **Try synthetic reel → Run sample analysis → Open risk timeline**. The reel uses eight repeated, labelled synthetic stills. Inference runs on demand. The training profile starts with a sample boundary and resets tracks between scenes. If no alert appears, check the observations and profile. Choose **Overview → Reset demo → Start fresh** between presentations. The previous database and evidence remain in `backend/data/demos`. See the [three-minute walkthrough](docs/DEMO.md) for narration, attribution and recovery.
+Choose **Try synthetic reel → Run sample analysis**. Select a worker to focus the latest frame. Under **Review by video time**, choose a timestamp to open its alerts directly or use **Open risk timeline** to start at the beginning. The reel uses eight repeated, labelled synthetic stills. Inference runs on demand. The training profile starts with a sample boundary and resets tracks between scenes. If no alert appears, check the observations and profile. Choose **Overview → Reset demo → Start fresh** between presentations. The previous database and evidence remain in `backend/data/demos`. See the [three-minute walkthrough](docs/DEMO.md) for narration, attribution and recovery.
 
 ## Normal camera and upload workflow
 
@@ -157,6 +157,8 @@ The test suite uses isolated databases, generated frames and controlled detectio
 The CI workflow also creates a disposable PostgreSQL cluster to check all four migrations and application row isolation. The test uses stand-ins for Supabase-specific Auth and Storage schema objects. Auth and Storage HTTP calls and LLM intent responses use controlled test transports. Live provider access requires project configuration.
 
 See the [development guide](docs/DEVELOPMENT.md) for the full verification sequence, audit commands and test boundaries.
+
+See [what the results mean](docs/known-limitations.md), [measured performance](docs/performance-notes.md) and the [security review](docs/security-review.md).
 
 ## Known limits and roadmap
 
