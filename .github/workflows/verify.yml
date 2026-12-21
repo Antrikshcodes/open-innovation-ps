@@ -82,13 +82,14 @@ jobs:
         env:
           SITEGUARD_SMOKE: "1"
           SITEGUARD_DEMO: "1"
+          SITEGUARD_ORIGINS: "http://127.0.0.1:3100"
           SITEGUARD_SCREENSHOTS: screenshots
         run: |
           python -m playwright install --with-deps chromium
-          (cd backend && SITEGUARD_ENGINE=opencv python -m uvicorn app.main:app --host 127.0.0.1) &
-          (cd frontend && npm start) &
-          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/health
-          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000 -o /dev/null
+          (cd backend && SITEGUARD_ENGINE=opencv python -m uvicorn app.main:app --host 127.0.0.1 --port 8100) &
+          (cd frontend && npm start -- --port 3100) &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8100/health
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3100 -o /dev/null
           python backend/tests/browser_smoke.py
       - uses: actions/upload-artifact@v4
         if: always()

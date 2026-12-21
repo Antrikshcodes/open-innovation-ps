@@ -9,13 +9,14 @@ import httpx
 import numpy as np
 from playwright.sync_api import expect, sync_playwright
 
-BASE = "http://127.0.0.1:3000"
-API = "http://127.0.0.1:8000"
+BASE = "http://127.0.0.1:3100"
+API = "http://127.0.0.1:8100"
 
 
 def check():
     if os.environ.get("SITEGUARD_SMOKE") != "1":
         raise SystemExit("Use an isolated test database and set SITEGUARD_SMOKE=1.")
+    assert httpx.get(API + "/health").json()["demo"] is True
     assert httpx.get(API + "/api/dashboard/stats").json()["total"] == 0
     with sync_playwright() as p, TemporaryDirectory() as folder:
         browser = p.chromium.launch(
@@ -94,7 +95,7 @@ def check():
         page.get_by_label("Choose a video").set_input_files(reel)
         page.get_by_role("button", name="Analyze video").click()
         expect(page.locator(".badge.complete")).to_be_visible(timeout=90000)
-        expect(page.get_by_text("Worker samples",exact=True)).to_be_visible()
+        expect(page.get_by_text("Worker samples", exact=True)).to_be_visible()
         expect(page.locator(".observations")).to_contain_text("Vest detected")
         records = httpx.get(
             API + "/api/incidents", params={"zone_id": zone.json()["id"]}
@@ -160,6 +161,37 @@ def check():
         page.get_by_role("button", name="Remove Test input").click()
         page.get_by_role("button", name="Remove camera").click()
         expect(page.get_by_text("No cameras registered")).to_be_visible()
+        page.goto(BASE)
+        page.get_by_role("button", name="Reset demo").click()
+        page.get_by_role("button", name="Start fresh").click()
+        expect(page.get_by_text("No incidents recorded")).to_be_visible()
+        assert httpx.get(API + "/api/incidents/" + item["id"]).status_code == 404
+        page.get_by_role("link", name="Try synthetic reel").click()
+        page.get_by_role("button", name="Run sample analysis").click()
+        expect(page.locator(".badge.complete")).to_be_visible(timeout=90000)
+        page.locator("a").filter(has_text="Open risk timeline").click()
+        image = page.locator(".time-image img")
+        expect(image).to_be_visible()
+        page.wait_for_function(
+            "document.querySelector('.time-image img')?.naturalWidth > 0"
+        )
+        assert page.evaluate(fit), "Mobile timeline overflows"
+        page.get_by_role("button", name="Next alert").click()
+        page.get_by_role("button", name="Review alert").click()
+        dialog.get_by_role("button", name="Mark reviewed").click()
+        expect(page.get_by_text("Review saved · Reviewed")).to_be_visible()
+        page.get_by_role("button", name="Open", exact=True).click()
+        expect(page.get_by_role("button", name="Open", exact=True)).to_have_attribute(
+            "aria-pressed", "true"
+        )
+        page.set_viewport_size({"width": 1440, "height": 920})
+        expect(image).to_be_visible()
+        assert page.evaluate(fit), "Desktop timeline overflows"
+        page.screenshot(
+            path=screenshots / "timeline.png",
+            mask=[page.locator(".time-image")],
+            mask_color="#15191E",
+        )
         browser.close()
         assert not errors, errors
 
