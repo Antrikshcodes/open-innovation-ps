@@ -19,4 +19,9 @@ fi
 backend/.venv/bin/python backend/preflight.py "$clip"
 (cd frontend && npm run build)
 echo "Rehearsal complete. Start with bash scripts/start.sh --demo"
-echo "Select $clip in Live monitoring → Video upload."
+echo "Open http://127.0.0.1:3100 and confirm the Local demo label."
+if [[ "$1" == "--synthetic" ]]; then
+  echo "Choose Try synthetic reel → Run sample analysis. Review any flagged frames in Risk timeline."
+else
+  echo "Select $clip in Live monitoring → Video upload."
+fi
