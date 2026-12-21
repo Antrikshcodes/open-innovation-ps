@@ -178,7 +178,7 @@ function Cameras() {
         <Dialog
           close={close}
           title={"Remove " + removing.name + "?"}
-          description="This will remove the camera profile. Previous incidents and evidence will remain on this Mac."
+          description="This removes the camera and its zones. Existing incidents and evidence remain in the configured store."
         >
           <ErrorBox error={failure} />
           <div className="actions">

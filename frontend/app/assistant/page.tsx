@@ -36,6 +36,11 @@ export default function Assistant() {
     [text, write] = useState(""),
     [waiting, wait] = useState(""),
     [failure, fail] = useState("");
+  const [retry, remember] = useState<{
+    question: string;
+    topic?: string;
+    days?: number;
+  } | null>(null);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (turns.length || waiting)
@@ -44,6 +49,7 @@ export default function Assistant() {
   async function ask(question: string, topic?: string, days?: number) {
     if (waiting || !question.trim()) return;
     fail("");
+    remember(null);
     wait(question);
     try {
       const reply = await save<Turn>(
@@ -53,6 +59,7 @@ export default function Assistant() {
       set((old) => [...old.slice(-29), { ...reply, question }]);
       if (!topic) write("");
     } catch (e) {
+      remember({ question, topic, days });
       fail(message(e));
     } finally {
       wait("");
@@ -86,7 +93,12 @@ export default function Assistant() {
               {health?.assistant ? "AI queries enabled" : "Local queries"}
             </span>
           </div>
-          <div className="dialogue" aria-live="polite">
+          <div
+            className="dialogue"
+            role="log"
+            aria-label="Safety conversation"
+            aria-live="polite"
+          >
             {!turns.length && !waiting && (
               <div className="empty">
                 <div className="empty-icon">
@@ -108,6 +120,11 @@ export default function Assistant() {
                     {t.start ? " · " + t.start + " to " + t.end + " UTC" : ""}
                   </small>
                   <p>{t.answer}</p>
+                  {t.references.length > 0 && (
+                    <h3 className="mt-3">
+                      Supporting incidents · {t.references.length}
+                    </h3>
+                  )}
                   {t.references.map((r) => (
                     <Link
                       key={r.id}
@@ -135,7 +152,14 @@ export default function Assistant() {
             <div ref={end} />
           </div>
           <div className="composer">
-            <ErrorBox error={failure} />
+            <ErrorBox
+              error={failure}
+              retry={
+                retry
+                  ? () => ask(retry.question, retry.topic, retry.days)
+                  : undefined
+              }
+            />
             {health?.assistant ? (
               <>
                 <form
@@ -146,6 +170,7 @@ export default function Assistant() {
                   }}
                 >
                   <input
+                    disabled={!!waiting}
                     aria-label="Question"
                     placeholder="Ask about this week’s incidents…"
                     maxLength={400}

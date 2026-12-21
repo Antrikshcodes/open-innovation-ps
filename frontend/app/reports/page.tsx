@@ -29,8 +29,10 @@ export default function Reports() {
   const [scope, filter] = useState(""),
     [busy, work] = useState(""),
     [failure, fail] = useState("");
-  const { data: cameras } = useData<Camera[]>("/api/cameras");
-  const { data: zones } = useData<Zone[]>("/api/zones");
+  const [downloaded, confirmDownload] = useState("");
+  const { data: cameras, error: cameraError } =
+    useData<Camera[]>("/api/cameras");
+  const { data: zones, error: zoneError } = useData<Zone[]>("/api/zones");
   const {
     data: history,
     reload,
@@ -46,6 +48,7 @@ export default function Reports() {
     end && (!needs || scope) ? "/api/analytics?" + query : null,
   );
   async function download(format: string) {
+    confirmDownload("");
     work(format);
     fail("");
     try {
@@ -57,8 +60,13 @@ export default function Reports() {
           format +
           "&" +
           query,
-        { credentials: "include", cache: "no-store" },
+        {
+          credentials: "include",
+          cache: "no-store",
+          signal: AbortSignal.timeout(60000),
+        },
       );
+      if (r.status === 401) window.dispatchEvent(new Event("siteguard:signin"));
       if (!r.ok)
         throw Error(
           "Report unavailable. Check the date, profile and API connection.",
@@ -68,6 +76,7 @@ export default function Reports() {
       a.href = URL.createObjectURL(blob);
       a.download = "siteguard-" + kind + "-" + end + "." + format;
       a.click();
+      confirmDownload("Download requested · " + a.download);
       setTimeout(() => URL.revokeObjectURL(a.href), 30000);
       reload();
     } catch (e) {
@@ -178,11 +187,34 @@ export default function Reports() {
                 </Button>
               ))}
             </div>
-            <ErrorBox error={failure || error} />
+            <ErrorBox
+              error={
+                failure ||
+                error ||
+                (kind === "zone"
+                  ? zoneError
+                  : kind === "camera"
+                    ? cameraError
+                    : "")
+              }
+            />
+            {downloaded && <small role="status">{downloaded}</small>}
           </section>
           <section className="panel padded controls">
             <h2>Export preview</h2>
-            {data ? (
+            {data && (
+              <small>
+                {kind.charAt(0).toUpperCase() + kind.slice(1)} ·{" "}
+                {scope
+                  ? (kind === "zone" ? zones : cameras)?.find(
+                      (v) => v.id === scope,
+                    )?.name || scope
+                  : "All sources"}
+              </small>
+            )}
+            {end && (!needs || scope) && !data && !error ? (
+              <small role="status">Preparing preview…</small>
+            ) : data ? (
               <>
                 <small>
                   {data.start} — {data.end} UTC
