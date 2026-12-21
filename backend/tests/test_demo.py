@@ -78,3 +78,28 @@ def test_scene_cut_keeps_unique_track_ids(tmp_path):
     pipeline.cut()
     after = process()
     assert not after["incidents"] and after["workers"][0]["track"] == 2
+
+
+def test_reset_retires_all_subscribers_and_keeps_detector(tmp_path):
+    import pytest
+    from starlette.websockets import WebSocketDisconnect
+
+    model = Model()
+    demo = Rehearsal(create_app, model, tmp_path)
+    with TestClient(demo) as c:
+        with (
+            c.websocket_connect("/ws/events") as first,
+            c.websocket_connect("/ws/events") as second,
+        ):
+            for ws in (first, second):
+                assert ws.receive_json()["type"] == "snapshot"
+            c.post("/api/demo/reset").raise_for_status()
+            for ws in (first, second):
+                with pytest.raises(WebSocketDisconnect) as closed:
+                    for _ in range(4):
+                        ws.receive_json()
+                assert closed.value.code == 4001
+        with c.websocket_connect("/ws/events") as fresh:
+            snapshot = fresh.receive_json()
+            assert snapshot["sequence"] == 0 and not snapshot["active"]
+        assert demo.model is model
