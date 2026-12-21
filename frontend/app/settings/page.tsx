@@ -88,12 +88,18 @@ export default function Settings() {
             PPE detector
           </h2>
           <div className="row">
-            YOLOv8n · Construction
+            YOLOv8s · {health?.model.checkpoint || "BuildVision"}
             <Badge value={health?.model.state || "Unknown"} />
           </div>
           <div className="row">
-            Selected device
-            <strong>{health?.model.device.toUpperCase() || "—"}</strong>
+            Inference runtime
+            <strong>
+              {health?.model.state === "ready"
+                ? health.model.engine +
+                  " · " +
+                  health.model.device.toUpperCase()
+                : "Awaiting load"}
+            </strong>
           </div>
           <small>
             Checks for helmets and safety vests. Only repeated explicit negative

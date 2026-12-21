@@ -12,6 +12,8 @@ export type Health = {
     state: "missing" | "installed" | "ready" | "error";
     device: string;
     error: string | null;
+    engine: string;
+    checkpoint: string;
     thresholds?: Record<string, number>;
   };
   upload_mb: number;
