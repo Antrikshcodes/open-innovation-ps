@@ -211,7 +211,7 @@ export default function Overview({
                   tone="orange"
                   title="Total incidents"
                   value={s.total}
-                  note={s.pending + " awaiting review"}
+                  note={"All time · " + s.pending + " open"}
                 />
               </>
             )}

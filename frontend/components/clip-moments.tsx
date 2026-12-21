@@ -25,7 +25,11 @@ export function ClipLinks({
             : "Select a time to inspect the evidence"}
         </small>
       </div>
-      <nav aria-label="Flagged video moments">
+      <div
+        role="group"
+        className="moment-list"
+        aria-label="Flagged video moments"
+      >
         {groups.map(({ time, indices }) => {
           const first = items[indices[0]];
           const label = frameLabel(first);
@@ -53,7 +57,7 @@ export function ClipLinks({
             </Link>
           );
         })}
-      </nav>
+      </div>
     </div>
   );
 }

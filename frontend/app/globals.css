@@ -853,7 +853,7 @@ code {
   padding: 16px 20px;
   border-top: 1px solid var(--line);
 }
-.clip-links nav {
+.clip-links .moment-list {
   display: flex;
   gap: 8px;
   overflow-x: auto;
@@ -861,6 +861,9 @@ code {
   margin: 4px -3px -5px;
 }
 .clip-links a {
+  color: var(--ink);
+  background: #fff;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;

@@ -465,6 +465,22 @@ export default function Monitor({ visible }: { visible: boolean }) {
         )}
         <ErrorBox error={offline} retry={reload} />
         <ErrorBox error={error} />
+        {error && !uploadMode && !busy && (
+          <div className="actions flex-wrap">
+            <Button asChild variant="outline" size="sm">
+              <Link onClick={switchMode} href="/monitor?mode=upload">
+                Use a recording
+              </Link>
+            </Button>
+            {health?.demo && health.sample_ready && (
+              <Button asChild size="sm">
+                <Link onClick={switchMode} href="/monitor?mode=upload&sample=1">
+                  Use synthetic reel
+                </Link>
+              </Button>
+            )}
+          </div>
+        )}
         {!busy && current && (
           <div className="notice row flex-wrap">
             <span>
@@ -495,7 +511,10 @@ export default function Monitor({ visible }: { visible: boolean }) {
         )}
         <div className="monitor-grid">
           <div className="stack">
-            <section className="panel viewer min-w-0">
+            <section
+              className="panel viewer min-w-0"
+              aria-label="Detection viewer"
+            >
               <div className="row panel-title">
                 <h2 className="truncate" title={name}>
                   {name || (uploadMode ? "Video analysis" : "Camera feed")}
@@ -581,9 +600,9 @@ export default function Monitor({ visible }: { visible: boolean }) {
               )}
             </section>
             <div className="panel padded">
-              <div className="row">
+              <div className="row flex-wrap">
                 <h2>Worker detections</h2>
-                <small>Latest sample</small>
+                <small>Latest sample · IDs last one session</small>
               </div>
               {!result?.workers.length ? (
                 <p className="muted">
@@ -862,6 +881,9 @@ export default function Monitor({ visible }: { visible: boolean }) {
                   <div className="row">
                     Uncertain<strong>{summary.uncertain}</strong>
                   </div>
+                  <div className="row">
+                    PPE violation samples<strong>{summary.violation}</strong>
+                  </div>
                   <small>
                     Counts include repeated observations. A worker needs three
                     consistent samples for a PPE decision.
@@ -889,7 +911,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
                 Workers in frame<strong>{result?.workers.length ?? "—"}</strong>
               </div>
               <div className="row">
-                Incidents generated<strong>{result?.count ?? 0}</strong>
+                Incidents generated<strong>{result?.count ?? "—"}</strong>
               </div>
               <Button variant="outline" asChild>
                 <Link

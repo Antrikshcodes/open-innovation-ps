@@ -44,10 +44,10 @@ export function DemoGuide({
         </Button>
       </div>
       <div>
-        <h2>Catch what a busy site can hide</h2>
+        <h2>See the Risk. Prevent the Incident.</h2>
         <small>
-          Scan for PPE and zone risks, inspect the exact frame and record a
-          response.
+          Find potential PPE and zone violations in site footage. Check the
+          exact frame and record a response.
         </small>
       </div>
       <div className="actions">
