@@ -46,3 +46,12 @@ def test_reports(tmp_path):
         assert incident["id"] in response.text and "'=1+1" in response.text
         assert c.get(url + kind + "&format=pdf").content.startswith(b"%PDF-")
     assert len(c.get("/api/reports").json()) == 10
+
+
+def test_history_window_matches_export(tmp_path):
+    c = TestClient(create_app(tmp_path))
+    c.post("/api/incidents", json=record).raise_for_status()
+    data = c.get("/api/dashboard/stats?end=2000-02-29&days=7").json()
+    assert data["distribution"] == {} and data["compliance"] is None
+    assert data["trend"][-1]["day"] == "2000-02-29"
+    assert c.get("/api/dashboard/stats?end=2999-01-01").status_code == 422

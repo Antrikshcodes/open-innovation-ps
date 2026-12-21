@@ -71,6 +71,13 @@ class Repository(Zones):
                 "CREATE INDEX IF NOT EXISTS incident_session ON incidents(session_id,worker_id)"
             )
 
+            db.executescript("""
+            CREATE INDEX IF NOT EXISTS incident_status ON incidents(status,timestamp);
+            CREATE INDEX IF NOT EXISTS incident_camera ON incidents(camera_id,timestamp);
+            CREATE INDEX IF NOT EXISTS review_history ON reviews(incident_id,timestamp);
+            CREATE INDEX IF NOT EXISTS session_recent ON sessions(started);
+            """)
+
     @contextmanager
     def connection(self):
         db = sqlite3.connect(self.root / "siteguard.sqlite", timeout=10)
@@ -262,8 +269,9 @@ class Repository(Zones):
                     (now()[:10], ok, violation, uncertain),
                 )
 
-    def stats(self, days):
-        today = datetime.now(UTC).date()
+    def stats(self, days, end=None):
+        today = end or datetime.now(UTC).date()
+        until = str(today + timedelta(days=1))
         trend = {
             str(today - timedelta(days=d)): {
                 "incidents": 0,
@@ -278,14 +286,14 @@ class Repository(Zones):
         with self.connection() as db:
             for day, kind, n in db.execute(
                 """SELECT substr(timestamp,1,10), type, count(*) FROM incidents
-                WHERE timestamp>=? AND status!='Dismissed' GROUP BY 1,2""",
-                (start,),
+                WHERE timestamp>=? AND timestamp<? AND status!='Dismissed' GROUP BY 1,2""",
+                (start, until),
             ):
                 if day in trend:
                     trend[day]["incidents"] += n
                     distribution[kind] = distribution.get(kind, 0) + n
             for day, ok, bad, unknown in db.execute(
-                "SELECT * FROM samples WHERE day>=?", (start,)
+                "SELECT * FROM samples WHERE day>=? AND day<?", (start, until)
             ):
                 if day in trend:
                     trend[day].update(compliant=ok, violation=bad, uncertain=unknown)

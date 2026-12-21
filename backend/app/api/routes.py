@@ -72,10 +72,11 @@ def router(repo, sessions):
         return aggregate(repo, *period(days, end), camera_id, zone_id)[0]
 
     @api.get("/api/dashboard/stats")
-    def stats(days: int = Query(7, ge=1, le=90)):
+    def stats(days: int = Query(7, ge=1, le=90), end: date | None = None):
+        _, end = period(days, end)
         live = sessions.snapshot()
         return dict(
-            **repo.stats(days),
+            **repo.stats(days, end),
             workers=sum(s["workers"] for s in live),
             sessions=len(live),
             active=live,
