@@ -4,7 +4,7 @@
 
 A safety monitoring console for Apple silicon, with local SQLite or optional Supabase persistence. Select a webcam or upload site footage, inspect annotated samples, and review potential helmet and safety vest incidents with their evidence. The dashboard starts empty. All observations come from the local API.
 
-[Three-minute demo](docs/DEMO.md) · [Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [API](docs/API.md) · [Model card](docs/MODEL.md)
+[Phase 3 results and commits](docs/PHASE-3.md) · [Three-minute demo](docs/DEMO.md) · [Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [API](docs/API.md) · [Model card](docs/MODEL.md)
 
 ## Why SiteGuard
 
