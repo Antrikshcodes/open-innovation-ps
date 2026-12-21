@@ -1,8 +1,9 @@
+import re
 from dataclasses import dataclass
 from hashlib import sha256
 from threading import Lock
-import re
-from app.config import DEVICE, WEIGHTS, DIGEST
+
+from app.config import DEVICE, DIGEST, WEIGHTS
 from app.schemas import Box
 
 LABELS = {
@@ -38,7 +39,7 @@ class Detector:
             if WEIGHTS.is_file()
             else "missing"
         )
-        return dict(state=state, device=self.device, error=self.error)
+        return {"state": state, "device": self.device, "error": self.error}
 
     def load(self):
         with self.lock:

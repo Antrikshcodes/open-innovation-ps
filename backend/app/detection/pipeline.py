@@ -1,9 +1,12 @@
 import base64
-import cv2
 from dataclasses import asdict
-from .tracking import Tracker
+
+import cv2
+
 from app.schemas import Incident
 from app.storage.repository import now
+
+from .tracking import Tracker
 
 COLORS = {
     "violation": (40, 110, 255),
@@ -90,14 +93,14 @@ class Pipeline:
                 for state in ("compliant", "violation", "uncertain")
             )
         )
-        return dict(
-            timestamp=now(),
-            offset=offset,
-            width=frame.shape[1],
-            height=frame.shape[0],
-            detections=[asdict(hit) for hit in hits],
-            workers=people,
-            incidents=incidents,
-            count=self.count,
-            preview=base64.b64encode(image).decode("ascii"),
-        )
+        return {
+            "timestamp": now(),
+            "offset": offset,
+            "width": frame.shape[1],
+            "height": frame.shape[0],
+            "detections": [asdict(hit) for hit in hits],
+            "workers": people,
+            "incidents": incidents,
+            "count": self.count,
+            "preview": base64.b64encode(image).decode("ascii"),
+        }

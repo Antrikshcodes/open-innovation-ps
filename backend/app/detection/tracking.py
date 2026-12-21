@@ -1,8 +1,10 @@
 """Session-local, one-to-one IoU matching and conservative PPE attribution."""
 
 from dataclasses import dataclass, field
-from .model import Detection
+
 from app.schemas import Box
+
+from .model import Detection
 
 
 def overlap(a, b):
@@ -98,7 +100,7 @@ class Tracker:
             tr = assigned[i]
             tr.missed = 0
             tr.box = p.box
-            row = dict(track=tr.id, bbox=p.box, confidence=p.score, alerts=[])
+            row = {"track": tr.id, "bbox": p.box, "confidence": p.score, "alerts": []}
             for gear in ("helmet", "vest"):
                 candidates = []
                 ambiguous = False

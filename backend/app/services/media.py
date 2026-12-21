@@ -1,13 +1,14 @@
+import logging
+import math
 from io import BytesIO
 from pathlib import Path
 from threading import Lock
 from uuid import uuid4
-import logging
-import math
 
 import cv2
 import numpy as np
 from PIL import Image
+
 from app.config import FPS
 from app.detection.pipeline import Pipeline
 
@@ -79,7 +80,7 @@ class Sessions:
         with self.lock:
             if camera and any(s["camera"] == camera for s in self.active.values()):
                 raise ValueError("This camera is already in use.")
-            self.active[key] = dict(camera=camera, workers=0, source=source)
+            self.active[key] = {"camera": camera, "workers": 0, "source": source}
         self.repo.event(f"Monitoring started · {source}")
         return key
 
@@ -99,16 +100,16 @@ class Sessions:
             while len(self.jobs) >= 8:
                 del self.jobs[next(iter(self.jobs))]
             key = uuid4().hex
-            self.jobs[key] = dict(
-                id=key,
-                source=source,
-                state="queued",
-                progress=0,
-                samples=0,
-                latest=None,
-                error=None,
-                cancel=False,
-            )
+            self.jobs[key] = {
+                "id": key,
+                "source": source,
+                "state": "queued",
+                "progress": 0,
+                "samples": 0,
+                "latest": None,
+                "error": None,
+                "cancel": False,
+            }
         return key
 
     def video(self, key, path: Path):

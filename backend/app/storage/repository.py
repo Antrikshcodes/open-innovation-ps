@@ -1,17 +1,17 @@
 """Local repository. SQL and evidence storage stay behind this boundary."""
 
-from contextlib import contextmanager
-from datetime import datetime, timezone, timedelta
-from pathlib import Path
 import json
 import sqlite3
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
 from uuid import uuid4
 
-from app.schemas import Incident, Camera
+from app.schemas import Camera, Incident
 
 
 def now():
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
 
 
 def unpack(row):
@@ -153,11 +153,14 @@ class Repository:
                 )
 
     def stats(self, days):
-        today = datetime.now(timezone.utc).date()
+        today = datetime.now(UTC).date()
         trend = {
-            str(today - timedelta(days=d)): dict(
-                incidents=0, compliant=0, violation=0, uncertain=0
-            )
+            str(today - timedelta(days=d)): {
+                "incidents": 0,
+                "compliant": 0,
+                "violation": 0,
+                "uncertain": 0,
+            }
             for d in reversed(range(days))
         }
         start = next(iter(trend))

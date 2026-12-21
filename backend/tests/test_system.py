@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import create_app
-from app.config import WEIGHTS, DIGEST, LIMIT
+from app.config import DIGEST, LIMIT, WEIGHTS
 from app.detection.model import Detection, Detector
 from app.detection.tracking import Tracker
+from app.main import create_app
 from app.services.media import decode_frame, sample_video
 
 person = Detection("person", 0.9, (10, 10, 125, 210))
@@ -17,14 +17,14 @@ helmet = Detection("helmet", 0.83, (40, 10, 80, 40))
 vest = Detection("vest", 0.87, (20, 55, 110, 135))
 missing = Detection("no_helmet", 0.81, helmet.box)
 bare = Detection("no_vest", 0.83, vest.box)
-incident = dict(
-    type="Helmet not detected",
-    source="Gate B",
-    confidence=0.8,
-    severity="High",
-    description="Review needed",
-)
-camera = dict(name="West gate", location="Entry", device_id="device-a")
+incident = {
+    "type": "Helmet not detected",
+    "source": "Gate B",
+    "confidence": 0.8,
+    "severity": "High",
+    "description": "Review needed",
+}
+camera = {"name": "West gate", "location": "Entry", "device_id": "device-a"}
 frame = np.zeros((240, 320, 3), np.uint8)
 
 
@@ -62,12 +62,12 @@ def test_health_and_empty_stats(client):
 @pytest.mark.parametrize(
     "change",
     [
-        dict(type="person"),
-        dict(confidence=1.1),
-        dict(confidence=-1),
-        dict(source=" "),
-        dict(bbox=[3, 4, 2, 1]),
-        dict(evidence="../../private"),
+        {"type": "person"},
+        {"confidence": 1.1},
+        {"confidence": -1},
+        {"source": " "},
+        {"bbox": [3, 4, 2, 1]},
+        {"evidence": "../../private"},
     ],
 )
 def test_validation(client, change):

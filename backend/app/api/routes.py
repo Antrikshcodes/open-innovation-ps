@@ -1,8 +1,9 @@
+import asyncio
+import logging
+import sqlite3
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-import asyncio
-import sqlite3
-import logging
+
 from fastapi import (
     APIRouter,
     BackgroundTasks,
@@ -15,7 +16,7 @@ from fastapi import (
 from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
-from app.config import ORIGINS, LIMIT, FPS
+from app.config import FPS, LIMIT, ORIGINS
 from app.detection.pipeline import Pipeline
 from app.schemas import Camera, Incident, Kind, Review, Severity, Status
 from app.services.media import SUFFIXES, decode_frame
@@ -33,12 +34,12 @@ def router(repo, sessions):
 
     @api.get("/health")
     def health():
-        return dict(
-            status="online",
-            model=model.status(),
-            upload_mb=LIMIT // 1048576,
-            sample_fps=FPS,
-        )
+        return {
+            "status": "online",
+            "model": model.status(),
+            "upload_mb": LIMIT // 1048576,
+            "sample_fps": FPS,
+        }
 
     @api.post("/api/model/load")
     def load():
@@ -173,7 +174,7 @@ def router(repo, sessions):
                 source = saved["name"]
             key = sessions.start(source, camera)
             pipeline = Pipeline(model, repo, source)
-            await ws.send_json(dict(ready=True, session=key))
+            await ws.send_json({"ready": True, "session": key})
             while True:
                 raw = await asyncio.wait_for(ws.receive_bytes(), timeout=30)
                 frame = await run_in_threadpool(decode_frame, raw)
@@ -188,10 +189,10 @@ def router(repo, sessions):
             elif isinstance(exc, TimeoutError):
                 message = "No frame received for 30 seconds."
             else:
-                logging.exception("Monitor failure")
+                logging.getLogger(__name__).exception("Monitor failure")
                 message = "Monitoring interrupted. Check the server logs."
             try:
-                await ws.send_json(dict(error=message))
+                await ws.send_json({"error": message})
                 await ws.close(code=1011)
             except (WebSocketDisconnect, RuntimeError):
                 pass

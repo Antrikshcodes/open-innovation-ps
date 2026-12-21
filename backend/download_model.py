@@ -1,7 +1,9 @@
 """Install the reviewed checkpoint only after a digest match."""
+
 from hashlib import sha256
 from urllib.request import urlopen
-from app.config import WEIGHTS, REVISION, DIGEST
+
+from app.config import DIGEST, REVISION, WEIGHTS
 
 if __name__ == "__main__":
     url = f"https://huggingface.co/baskarmother/yolov8-ppe-construction/resolve/{REVISION}/best.pt"
