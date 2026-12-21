@@ -53,6 +53,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
   const active = useRef<AbortController | null>(null);
   const video = useRef<HTMLVideoElement>(null),
     stream = useRef<MediaStream | null>(null);
+  const watchdog = useRef(0);
   const socket = useRef<WebSocket | null>(null),
     timer = useRef<number>(0),
     job = useRef("");
@@ -67,6 +68,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
     active.current?.abort();
     active.current = null;
     clearTimeout(timer.current);
+    clearTimeout(watchdog.current);
     socket.current?.close();
     socket.current = null;
     stream.current?.getTracks().forEach((t) => t.stop());
@@ -150,6 +152,17 @@ export default function Monitor({ visible }: { visible: boolean }) {
           (saved ? "&camera=" + saved.id : ""),
       );
       socket.current = ws;
+      const watch = () => {
+        clearTimeout(watchdog.current);
+        watchdog.current = window.setTimeout(() => {
+          if (!signal.aborted)
+            finish(
+              "Disconnected",
+              "Camera response timed out. Check the API and restart monitoring.",
+            );
+        }, 45000);
+      };
+      watch();
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d")!;
       const scale = Math.min(
@@ -170,7 +183,10 @@ export default function Monitor({ visible }: { visible: boolean }) {
               finish("Failed", "Camera frame encoding failed.");
               return;
             }
-            if (ws.readyState === WebSocket.OPEN) ws.send(blob);
+            if (ws.readyState === WebSocket.OPEN) {
+              watch();
+              ws.send(blob);
+            }
           },
           "image/jpeg",
           0.8,
@@ -178,6 +194,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
       };
       ws.onmessage = (event) => {
         if (signal.aborted) return;
+        clearTimeout(watchdog.current);
         const data = JSON.parse(event.data);
         if (data.error) {
           finish("Failed", data.error);
@@ -211,6 +228,56 @@ export default function Monitor({ visible }: { visible: boolean }) {
       if (!signal.aborted) finish("Failed", cameraError(e));
     }
   }
+  const { data: current } = useData<
+    | (Pick<Job, "id" | "source" | "progress"> & {
+        camera: string;
+        threshold: number;
+      })
+    | null
+  >(visible && !busy ? "/api/video/current" : null, 4000);
+  async function observe(id: string, signal: AbortSignal) {
+    let errors = 0,
+      samples = 0;
+    job.current = id;
+    phaseSet("Analyzing");
+    async function poll() {
+      try {
+        const data = await api<Job>("/api/video/" + id + "?after=" + samples, {
+          signal,
+        });
+        if (signal.aborted) return;
+        errors = 0;
+        phaseSet("Analyzing");
+        samples = data.samples;
+        setProgress(data.progress);
+        if (data.latest) setResult(data.latest);
+        if (data.error) {
+          finish("Failed", data.error);
+          return;
+        }
+        if (data.state === "complete") {
+          finish("Complete");
+          return;
+        }
+        if (data.state === "cancelled") {
+          finish("Stopped");
+          return;
+        }
+        timer.current = window.setTimeout(poll, 450);
+      } catch (e) {
+        if (signal.aborted) return;
+        if (++errors <= 3) {
+          phaseSet("Reconnecting");
+          timer.current = window.setTimeout(poll, errors * 1000);
+        } else
+          finish(
+            "Disconnected",
+            message(e) + " Open the active analysis to reconnect.",
+          );
+      }
+    }
+    await poll();
+  }
   async function upload() {
     if (!file) return;
     const limit = health?.upload_mb ?? 200;
@@ -239,32 +306,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
           signal,
         },
       );
-      job.current = id;
-      phaseSet("Analyzing");
-      async function poll() {
-        try {
-          const data = await api<Job>("/api/video/" + id, { signal });
-          if (signal.aborted) return;
-          setProgress(data.progress);
-          if (data.latest) setResult(data.latest);
-          if (data.error) {
-            finish("Failed", data.error);
-            return;
-          }
-          if (data.state === "complete") {
-            finish("Complete");
-            return;
-          }
-          if (data.state === "cancelled") {
-            finish("Stopped");
-            return;
-          }
-          timer.current = window.setTimeout(poll, 450);
-        } catch (e) {
-          if (!signal.aborted) finish("Failed", message(e));
-        }
-      }
-      await poll();
+      if (!signal.aborted) await observe(id, signal);
     } catch (e) {
       if (!signal.aborted) finish("Failed", message(e));
     }
@@ -299,7 +341,9 @@ export default function Monitor({ visible }: { visible: boolean }) {
           subtitle="Inspect protective equipment on camera or in a recording."
         >
           {busy ? (
-            <Badge value={phase} />
+            <span role="status">
+              <Badge value={phase} />
+            </span>
           ) : (
             <div className="segmented">
               <Link
@@ -323,6 +367,25 @@ export default function Monitor({ visible }: { visible: boolean }) {
         </Heading>
         <ErrorBox error={offline} retry={reload} />
         <ErrorBox error={error} />
+        {!busy && current && (
+          <div className="notice row flex-wrap">
+            <span>
+              Active video · {current.source}{" "}
+              {current.progress != null ? current.progress + "%" : ""}
+            </span>
+            <Button
+              size="sm"
+              onClick={() => {
+                setName(current.source);
+                setProfile(current.camera);
+                distance(current.threshold * 100);
+                void observe(current.id, begin("upload"));
+              }}
+            >
+              Open analysis
+            </Button>
+          </div>
+        )}
         {missing && (
           <div className="notice">
             <TriangleAlert size={17} /> Install the PPE checkpoint before
@@ -331,9 +394,9 @@ export default function Monitor({ visible }: { visible: boolean }) {
         )}
         <div className="monitor-grid">
           <div className="stack">
-            <section className="panel viewer">
+            <section className="panel viewer min-w-0">
               <div className="row panel-title">
-                <h2>
+                <h2 className="truncate" title={name}>
                   {name || (uploadMode ? "Video analysis" : "Camera feed")}
                 </h2>
                 <Badge value={phase} />
@@ -455,7 +518,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
                     <small>
                       MP4, MOV, AVI, MKV or WebM
                       <br />
-                      Up to {health?.upload_mb ?? 200} MB
+                      Up to {health?.upload_mb ?? 200} MB · 30 min · 4K
                     </small>
                     <input
                       aria-label="Choose a video"
@@ -463,6 +526,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
                       disabled={busy}
                       accept="video/*,.mkv,.avi"
                       onChange={(e) => {
+                        switchMode();
                         selectFile(e.target.files?.[0] || null);
                         fail("");
                       }}
@@ -494,9 +558,10 @@ export default function Monitor({ visible }: { visible: boolean }) {
                     <select
                       disabled={busy}
                       value={selected}
-                      onChange={(e) =>
-                        setChoice({ route, value: e.target.value })
-                      }
+                      onChange={(e) => {
+                        switchMode();
+                        setChoice({ route, value: e.target.value });
+                      }}
                     >
                       <option value="default">Default webcam</option>
                       {cameras?.map((c) => (
@@ -568,6 +633,15 @@ export default function Monitor({ visible }: { visible: boolean }) {
             </section>
             <section className="panel padded controls">
               <h2>Session summary</h2>
+              {result && result.count > 0 && (
+                <Link
+                  className="notice"
+                  href={"/incidents?session_id=" + result.session_id}
+                >
+                  <TriangleAlert size={16} />
+                  {result.count} flagged · Inspect evidence →
+                </Link>
+              )}
               {result && (
                 <>
                   <small>
