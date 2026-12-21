@@ -1,3 +1,4 @@
+import math
 import re
 import subprocess
 import sys
@@ -199,8 +200,12 @@ class Detector:
         detections = []
         h, w = frame.shape[:2]
         for x, y, r, b, confidence, idx in output.boxes.data.detach().cpu().tolist():
+            if not all(map(math.isfinite, (x, y, r, b, confidence, idx))):
+                continue
+            if not 0.35 <= confidence <= 1 or not float(idx).is_integer():
+                continue
             label = labels.get(int(idx))
             x, y, r, b = max(0, int(x)), max(0, int(y)), min(w, int(r)), min(h, int(b))
             if label and x < r and y < b:
-                detections.append(Detection(label, round(confidence, 4), (x, y, r, b)))
+                detections.append(Detection(label, confidence, (x, y, r, b)))
         return detections

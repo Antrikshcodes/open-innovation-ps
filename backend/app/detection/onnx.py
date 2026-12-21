@@ -22,11 +22,13 @@ def decode(prediction, width, height, scale, left, top):
     if prediction.shape != (1, 18, 8400):
         raise ValueError("Unexpected YOLO output dimensions.")
     rows = prediction[0].T
+    # Ignore malformed predictions before NMS so they cannot suppress valid hits.
+    rows = rows[np.isfinite(rows).all(axis=1) & (rows[:, 2:4] > 0).all(axis=1)]
     scores = rows[:, 4:].max(axis=1)
     labels = rows[:, 4:].argmax(axis=1)
     result = []
     for idx, name in CLASSES.items():
-        selected = (labels == idx) & (scores >= 0.35)
+        selected = (labels == idx) & (scores >= 0.35) & (scores <= 1)
         if not np.any(selected):
             continue
         boxes = rows[selected, :4].copy()
@@ -40,7 +42,7 @@ def decode(prediction, width, height, scale, left, top):
             x2, y2 = min(width, int(x + w / scale)), min(height, int(y + h / scale))
             if x1 < x2 and y1 < y2:
                 result.append(
-                    Detection(name, round(float(conf[i]), 4), (x1, y1, x2, y2))
+                    Detection(name, float(conf[i]), (x1, y1, x2, y2))
                 )
     return sorted(result, key=lambda d: -d.score)[:100]
 

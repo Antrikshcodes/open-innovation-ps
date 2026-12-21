@@ -19,6 +19,29 @@ def test_per_class_suppression_and_unpadding():
         decode(data[:, :16], 1280, 720, 0.5, 0, 140)
 
 
+def test_invalid_predictions_and_unrounded_negative_threshold():
+    from app.detection.tracking import Tracker
+
+    data = np.zeros((1, 18, 8400), np.float32)
+    for i, (label, score, box) in enumerate([
+        (0, 0.91, [100, 100, 120, 200]),
+        (2, 0.64999, [100, 28, 40, 32]),
+        (2, 1.1, [100, 28, 40, 32]),
+        (1, 0.9, [np.inf, 28, 40, 32]),
+        (3, np.nan, [100, 90, 60, 60]),
+        (8, 0.8, [150, 100, -1, 80]),
+    ]):
+        data[0, :4, i] = box
+        data[0, 4 + label, i] = score
+    hits = decode(data, 640, 640, 1, 0, 0)
+    assert [hit.label for hit in hits] == ["person", "no_helmet"]
+    assert hits[1].score < 0.65
+    tracker = Tracker()
+    for _ in range(4):
+        worker = tracker.update(hits)[0]
+        assert worker["state"] == "uncertain" and not worker["alerts"]
+
+
 def test_real_equipment_and_zone_evidence(tmp_path, monkeypatch):
     from pathlib import Path
 
