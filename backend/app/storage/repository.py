@@ -1,3 +1,5 @@
+from app.services.events import Events
+
 """Local repository. SQL and evidence storage stay behind this boundary."""
 
 import json
@@ -24,6 +26,7 @@ def unpack(row):
 
 class Repository(Zones):
     def __init__(self, root: Path):
+        self.events = Events()
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
         with self.connection() as db:
@@ -116,6 +119,7 @@ class Repository(Zones):
             if image:
                 path.unlink(missing_ok=True)
             raise
+        self.events.emit("created", entry)
         return dict(unpack(entry), reviews=[])
 
     def get(self, key):
@@ -204,7 +208,10 @@ class Repository(Zones):
                     "INSERT INTO events VALUES (?,?)",
                     (now(), f"Incident {key[:8]} · {status}"),
                 )
-        return self.get(key)
+        item = self.get(key)
+        if item:
+            self.events.emit("updated", item)
+        return item
 
     def cameras(self):
         with self.connection() as db:

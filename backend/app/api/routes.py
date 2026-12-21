@@ -217,6 +217,10 @@ def router(repo, sessions):
         job["cancel"] = True
         return {"id": key}
 
+    @api.websocket("/ws/events")
+    async def updates(ws: WebSocket):
+        await repo.events.listen(ws, sessions)
+
     @api.websocket("/ws/monitor")
     async def monitor(
         ws: WebSocket,

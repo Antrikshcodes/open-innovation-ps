@@ -372,3 +372,15 @@ def test_live_context(tmp_path):
         "Potential proximity risk",
     }
     assert all(r["evidence"] and r["worker_id"] == 1 for r in rows)
+
+
+def test_event_socket(client):
+    with client.websocket_connect("/ws/events") as events:
+        assert events.receive_json()["changes"] == []
+        record = client.post("/api/incidents", json=incident).json()
+        client.patch("/api/incidents/" + record["id"], json={"status": "Acknowledged"})
+        changes = events.receive_json()["changes"]
+        assert [e["kind"] for e in changes] == ["created", "updated"]
+        assert changes[-1]["incident"]["status"] == "Acknowledged"
+    with client.websocket_connect("/ws/events") as events:
+        assert events.receive_json()["changes"] == []
