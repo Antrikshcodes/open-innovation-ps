@@ -19,6 +19,7 @@ function Cue({ item, gear }: { item: Match; gear: string }) {
           <>
             {pct(item.confidence)} ·{" "}
             {pending ? item.samples + "/3 samples" : "Model score"}
+            {item.rechecked && " · Upper-body crop"}
           </>
         )}
       </small>

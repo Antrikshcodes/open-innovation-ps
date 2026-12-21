@@ -94,6 +94,7 @@ export type Match = {
   confidence: number | null;
   samples?: number;
   reason?: string | null;
+  rechecked?: boolean;
   source_bbox?: number[] | null;
 };
 export type Result = {

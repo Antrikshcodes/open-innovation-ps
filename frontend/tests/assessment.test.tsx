@@ -19,6 +19,18 @@ test("a partial streak never renders a confirmed violation", () => {
   assert.match(html, /Overlapping workers/);
   assert.doesNotMatch(html, /badge (violation|compliant)/);
 });
+test("rechecked cues display their origin separately from their score", () => {
+  const html = render(
+    <Assessment
+      state="uncertain"
+      helmet={{ ...helmet, rechecked: true }}
+      vest={vest}
+    />,
+  );
+  assert.match(html, /84% · 2\/3 samples · Upper-body crop/);
+  assert.equal(html.match(/Upper-body crop/g)?.length, 1);
+});
+
 test("confirmed decision follows track state", () => {
   const html = render(
     <Assessment

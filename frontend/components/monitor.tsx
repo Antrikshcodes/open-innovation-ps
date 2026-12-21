@@ -59,6 +59,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
   const [sourceTab, rememberTab] = useState("");
   const [profile, setProfile] = useState("upload");
   const [threshold, distance] = useState(2.5);
+  const [recheck, setRecheck] = useState(false);
   const [name, setName] = useState("");
   const active = useRef<AbortController | null>(null);
   const video = useRef<HTMLVideoElement>(null),
@@ -296,6 +297,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
     | (Pick<Job, "id" | "source" | "progress"> & {
         camera: string;
         threshold: number;
+        recheck?: boolean;
       })
     | null
   >(visible && !busy ? "/api/video/current" : null, 4000);
@@ -388,7 +390,8 @@ export default function Monitor({ visible }: { visible: boolean }) {
         "/api/video/analyze?camera=" +
           encodeURIComponent(profile) +
           "&threshold=" +
-          threshold / 100,
+          threshold / 100 +
+          (recheck ? "&recheck=true" : ""),
         {
           method: "POST",
           body: form,
@@ -532,6 +535,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
                   current.camera === "training" ? "upload" : current.camera,
                 );
                 distance(current.threshold * 100);
+                setRecheck(!!current.recheck);
                 void observe(current.id, begin("upload"));
               }}
             >
@@ -734,6 +738,29 @@ export default function Monitor({ visible }: { visible: boolean }) {
                             </option>
                           ))}
                         </select>
+                      </label>
+                      <label>
+                        PPE analysis
+                        <select
+                          disabled={busy}
+                          value={recheck ? "recheck" : "standard"}
+                          onChange={(e) => {
+                            setRecheck(e.target.value === "recheck");
+                            switchMode();
+                          }}
+                        >
+                          <option value="standard">
+                            Standard · full frame
+                          </option>
+                          <option value="recheck">
+                            Recheck upper body · experimental
+                          </option>
+                        </select>
+                        <small>
+                          {recheck
+                            ? "Rechecks unresolved gear on up to two people per frame. Slower and may add false alerts."
+                            : "One full-frame pass per sample. Missing evidence stays uncertain."}
+                        </small>
                       </label>
                       <label className="file">
                         <FileVideo size={26} />
