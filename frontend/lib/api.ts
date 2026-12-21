@@ -91,6 +91,8 @@ export type Stats = {
 };
 export type Match = { label: string; confidence: number | null };
 export type Result = {
+  width: number;
+  height: number;
   session_id: string;
   camera_id: string;
   machinery: { id: number; label: string; confidence: number }[];
@@ -99,6 +101,7 @@ export type Result = {
     zones: string[];
     near: number[];
     track: number;
+    bbox: number[];
     state: string;
     helmet: Match;
     vest: Match;

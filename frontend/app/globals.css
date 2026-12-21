@@ -884,6 +884,42 @@ code {
 }
 .viewer .panel-title {
   flex-wrap: nowrap;
+  background: var(--ink);
+  color: white;
+  padding: 14px 18px;
+  min-height: 54px;
+}
+.viewer {
+  overflow: hidden;
+}
+.viewer .inline {
+  flex-shrink: 0;
+}
+.viewer .badge {
+  font-variant-numeric: tabular-nums;
+}
+.track-id,
+.clear-focus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.track-id:hover {
+  background: #fff5ec;
+  border-color: var(--orange);
+}
+.track-id[aria-pressed="true"],
+.clear-focus {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: var(--ink);
 }
 .screen {
   aspect-ratio: 16/9;
@@ -912,8 +948,10 @@ code {
   color: var(--orange);
 }
 .feed-footer {
-  padding: 13px 20px;
-  color: var(--muted);
+  padding: 12px 18px;
+  flex-wrap: wrap;
+  background: var(--ink);
+  color: #d5dbe1;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }

@@ -29,6 +29,8 @@ import { useSystem } from "./shell";
 import { Heading, ErrorBox, Badge } from "./common";
 import { Button } from "./ui/button";
 import { Blueprint } from "./blueprint";
+import { Spotlight } from "./spotlight";
+import { timecode } from "@/lib/timeline";
 import ClipMoments from "./clip-moments";
 
 const src = (result: Result) => "data:image/jpeg;base64," + result.preview;
@@ -45,6 +47,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
   const [choice, setChoice] = useState({ route: "", value: "" });
   const [phase, phaseSet] = useState("Idle"),
     [error, fail] = useState("");
+  const [focus, highlight] = useState<number | null>(null);
   const [file, selectFile] = useState<File | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [summary, summarize] = useState<Job["summary"] | null>(null);
@@ -129,6 +132,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
     const controller = new AbortController();
     active.current = controller;
     cancelling.current = false;
+    highlight(null);
     job.current = "";
     setResult(null);
     summarize(null);
@@ -372,7 +376,9 @@ export default function Monitor({ visible }: { visible: boolean }) {
     uploadMode &&
     health?.demo &&
     (busy ? training : query.get("sample") === "1");
+  const focused = result?.workers.find((w) => w.track === focus);
   const switchMode = () => {
+    highlight(null);
     setResult(null);
     summarize(null);
     phaseSet("Idle");
@@ -406,7 +412,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
       <div hidden={!visible}>
         <Heading
           title="Live monitoring"
-          subtitle="Inspect protective equipment on camera or in a recording."
+          subtitle="Check worker equipment, restricted areas and visual proximity in each sample."
         >
           {busy ? (
             <span role="status">
@@ -494,7 +500,19 @@ export default function Monitor({ visible }: { visible: boolean }) {
                 <h2 className="truncate" title={name}>
                   {name || (uploadMode ? "Video analysis" : "Camera feed")}
                 </h2>
-                <Badge value={phase} />
+                <div className="inline">
+                  {focused && (
+                    <button
+                      type="button"
+                      className="clear-focus"
+                      onClick={() => highlight(null)}
+                      aria-label="Clear worker focus"
+                    >
+                      W{focused.track} ×
+                    </button>
+                  )}
+                  <Badge value={phase} />
+                </div>
               </div>
               <div className="screen">
                 <video
@@ -506,8 +524,8 @@ export default function Monitor({ visible }: { visible: boolean }) {
                 />
                 {result ? (
                   <Image
-                    width={960}
-                    height={540}
+                    width={result.width}
+                    height={result.height}
                     unoptimized
                     src={src(result)}
                     alt="Latest frame with worker and PPE detections"
@@ -523,7 +541,9 @@ export default function Monitor({ visible }: { visible: boolean }) {
                             ? phase + "…"
                             : uploadMode
                               ? sampleMode
-                                ? "Synthetic reel ready"
+                                ? health?.sample_ready
+                                  ? "Synthetic reel ready"
+                                  : "Prepare the synthetic reel"
                                 : "Select footage to analyze"
                               : "Camera on standby"}
                         </strong>
@@ -531,17 +551,29 @@ export default function Monitor({ visible }: { visible: boolean }) {
                     </>
                   )
                 )}
+                {result && focused && (
+                  <Spotlight
+                    box={focused.bbox}
+                    width={result.width}
+                    height={result.height}
+                  />
+                )}
               </div>
               <div className="row feed-footer">
                 <span>
                   {result
-                    ? new Date(result.timestamp).toLocaleTimeString()
+                    ? result.offset == null
+                      ? new Date(result.timestamp).toLocaleTimeString()
+                      : "Video " + timecode(result.offset)
                     : "Waiting for frames"}
                 </span>
                 <span>
-                  {result?.offset != null
-                    ? "Video " + result.offset.toFixed(1) + "s"
-                    : (health?.sample_fps ?? "—") + " samples / second"}
+                  {result
+                    ? result.workers.length +
+                      " workers · " +
+                      result.machinery.length +
+                      " machines"
+                    : "Target " + (health?.sample_fps ?? "—") + " samples/s"}
                 </span>
               </div>
               {phase === "Complete" && result && result.count > 0 && (
@@ -551,7 +583,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
             <div className="panel padded">
               <div className="row">
                 <h2>Worker detections</h2>
-                <small>Latest sample · ? means uncertain</small>
+                <small>Latest sample</small>
               </div>
               {!result?.workers.length ? (
                 <p className="muted">
@@ -560,35 +592,51 @@ export default function Monitor({ visible }: { visible: boolean }) {
                     : "Worker tracks and PPE confidence will appear here."}
                 </p>
               ) : (
-                result.workers.map((w) => (
-                  <div className="worker" key={w.track}>
-                    <strong>
-                      W{w.track} · {pct(w.confidence)}
-                    </strong>
-                    {[w.helmet, w.vest].map((m, i) => (
-                      <span key={i}>
-                        {m.confidence === null
-                          ? (i === 0 ? "Helmet" : "Vest") + " uncertain"
-                          : m.label + " · " + pct(m.confidence)}
-                      </span>
-                    ))}
-                    <Badge value={w.state} />
-                    {w.zones.map((id) => (
-                      <Badge
-                        key={id}
-                        value={
-                          result.zones.find((z) => z.id === id)?.name ||
-                          "Inside zone"
+                <>
+                  <small>
+                    Select a worker to focus. Scores describe detections. A
+                    question mark means uncertain.
+                  </small>
+                  {result.workers.map((w) => (
+                    <div className="worker" key={w.track}>
+                      <button
+                        type="button"
+                        className="track-id"
+                        aria-label={"Focus worker W" + w.track}
+                        aria-pressed={focus === w.track}
+                        onClick={() =>
+                          highlight(focus === w.track ? null : w.track)
                         }
-                      />
-                    ))}
-                    {w.near.map((id) => (
-                      <span key={id} className="badge medium">
-                        Near M{id} · check
+                      >
+                        <ScanLine size={15} /> W{w.track} · {pct(w.confidence)}
+                      </button>
+                      {[w.helmet, w.vest].map((m, i) => (
+                        <span key={i}>
+                          {m.confidence === null
+                            ? (i === 0 ? "Helmet" : "Vest") + " uncertain"
+                            : m.label + " · " + pct(m.confidence)}
+                        </span>
+                      ))}
+                      <span title="Equipment assessment across consecutive samples">
+                        <Badge value={w.state} /> PPE
                       </span>
-                    ))}
-                  </div>
-                ))
+                      {w.zones.map((id) => (
+                        <Badge
+                          key={id}
+                          value={
+                            result.zones.find((z) => z.id === id)?.name ||
+                            "Inside zone"
+                          }
+                        />
+                      ))}
+                      {w.near.map((id) => (
+                        <span key={id} className="badge medium">
+                          Near M{id} · check
+                        </span>
+                      ))}
+                    </div>
+                  ))}
+                </>
               )}
             </div>
           </div>
