@@ -1,4 +1,4 @@
-import "@fontsource-variable/inter/latin.css"
+import "@fontsource-variable/inter/index.css"
 import "./globals.css"
 import Shell from "@/components/shell"
 export const metadata={title:"SiteGuard AI · Safety console",description:"See the risk. Prevent the incident."}
