@@ -477,3 +477,17 @@ def test_person_only_fallback_avoids_double_counting(monkeypatch):
     primary.append(person)
     assert detector.predict(frame) == [helmet, person]
     assert calls == [detector.net, detector.people, detector.net]
+
+
+def test_native_runtime_failure_isolated(tmp_path, monkeypatch):
+    from app.detection import model
+
+    path = tmp_path / "unit.pt"
+    path.write_bytes(b"unused")
+    monkeypatch.setattr(model, "WEIGHTS", path)
+    monkeypatch.setattr(model, "DIGEST", sha256(path.read_bytes()).hexdigest())
+    monkeypatch.setattr(model, "runtime_available", lambda: False)
+    client = TestClient(create_app(tmp_path))
+    assert client.post("/api/model/load").status_code == 503
+    status = client.get("/health").json()["model"]
+    assert status["state"] == "error" and "PyTorch failed" in status["error"]

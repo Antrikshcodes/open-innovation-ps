@@ -1,5 +1,8 @@
 import re
+import subprocess
+import sys
 from dataclasses import dataclass
+from functools import lru_cache
 from hashlib import sha256
 from threading import Lock
 
@@ -31,6 +34,23 @@ class Detection:
     label: str
     score: float
     box: Box
+
+
+@lru_cache(maxsize=1)
+def runtime_available():
+    """A restricted macOS host can abort inside libtorch before Python can catch it."""
+    if sys.platform != "darwin":
+        return True
+    try:
+        result = subprocess.run(
+            [sys.executable, "-c", "import torch"],
+            timeout=35,
+            capture_output=True,
+            check=False,
+        )
+        return result.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 class Detector:
@@ -77,6 +97,10 @@ class Detector:
                     raise ValueError(
                         "PPE checkpoint digest mismatch. Reinstall the model."
                     )
+                if not runtime_available():
+                    raise ValueError(
+                        "PyTorch failed to start on macOS. Run the preflight check in Terminal and verify your Python environment."
+                    )
                 import torch
                 from ultralytics import YOLO
 
@@ -104,7 +128,9 @@ class Detector:
                 self.error = (
                     str(exc)
                     if isinstance(exc, ValueError)
-                    and str(exc).startswith(("PPE checkpoint", "Checkpoint lacks"))
+                    and str(exc).startswith(
+                        ("PPE checkpoint", "Checkpoint lacks", "PyTorch failed")
+                    )
                     else "Check PyTorch, Ultralytics and the installed weights."
                 )
                 raise ValueError(f"Model setup failed. {self.error}") from exc
