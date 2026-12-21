@@ -13,6 +13,7 @@ import {
   Video,
   TriangleAlert,
   Cctv,
+  MapPinned,
   ChartNoAxesCombined,
   Settings2,
   ChevronRight,
@@ -34,6 +35,7 @@ const routes = [
   { href: "/monitor", label: "Live monitoring", icon: Video },
   { href: "/incidents", label: "Incidents", icon: TriangleAlert },
   { href: "/cameras", label: "Cameras", icon: Cctv },
+  { href: "/zones", label: "Restricted zones", icon: MapPinned },
   { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined },
   { href: "/settings", label: "Settings", icon: Settings2 },
 ];

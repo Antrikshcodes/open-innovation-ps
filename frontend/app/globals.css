@@ -1269,3 +1269,66 @@ tr:hover td {
 .session-bar a svg {
   color: var(--orange);
 }
+.zone-frame {
+  position: relative;
+  background: #171e25;
+  background-image:
+    linear-gradient(#ffffff10 1px, transparent 1px),
+    linear-gradient(90deg, #ffffff10 1px, transparent 1px);
+  background-size: 10% 10%;
+  border-radius: 10px;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  color: white;
+  text-align: center;
+  min-width: 0;
+}
+.zone-frame > div {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: #ced4dc;
+  pointer-events: none;
+}
+.zone-frame video,
+.zone-frame canvas,
+.zone-frame .drawing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+}
+.drawing {
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+.zone-frame button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: 22px;
+  width: 22px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--orange);
+  font-size: 11px;
+  color: #171e25;
+  font-weight: 650;
+}
+.zone-frame button[aria-pressed="true"] {
+  background: white;
+  outline: 3px solid var(--orange);
+}
+summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+input[type="range"] {
+  accent-color: var(--orange);
+}
+.badge.enabled {
+  background: #e4f5ed;
+  color: #147553;
+}

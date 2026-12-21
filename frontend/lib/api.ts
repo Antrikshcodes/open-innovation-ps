@@ -175,3 +175,13 @@ export function cameraError(error: unknown) {
   }
   return message(error);
 }
+export type Point = [number, number];
+export type Zone = {
+  id: string;
+  camera_id: string;
+  name: string;
+  enabled: boolean;
+  severity: string;
+  points: Point[];
+  reference: string;
+};
