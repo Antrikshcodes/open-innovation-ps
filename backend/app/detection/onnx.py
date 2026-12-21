@@ -21,17 +21,19 @@ def decode(prediction, width, height, scale, left, top):
 
     if prediction.shape != (1, 18, 8400):
         raise ValueError("Unexpected YOLO output dimensions.")
-    rows = prediction[0].T
-    # Ignore malformed predictions before NMS so they cannot suppress valid hits.
-    rows = rows[np.isfinite(rows).all(axis=1) & (rows[:, 2:4] > 0).all(axis=1)]
-    scores = rows[:, 4:].max(axis=1)
+    # Reduce along contiguous score planes before allocating any candidate rows.
+    peaks = prediction[0, 4:].max(axis=0)
+    keep = (peaks >= 0.35) & (peaks <= 1)
+    rows = prediction[0].T[keep]
+    valid = np.isfinite(rows).all(axis=1) & (rows[:, 2:4] > 0).all(axis=1)
+    rows, scores = rows[valid], peaks[keep][valid]
     labels = rows[:, 4:].argmax(axis=1)
     # Match the integer raster actually placed in the letterbox on each axis.
     sx = max(1, round(width * scale)) / width
     sy = max(1, round(height * scale)) / height
     result = []
     for idx, name in CLASSES.items():
-        selected = (labels == idx) & (scores >= 0.35) & (scores <= 1)
+        selected = labels == idx
         if not np.any(selected):
             continue
         boxes = rows[selected, :4].copy()
@@ -42,7 +44,8 @@ def decode(prediction, width, height, scale, left, top):
             x, y, w, h = boxes[i]
             x, y = (float(x) - left) / sx, (float(y) - top) / sy
             x1, y1 = max(0, round(x)), max(0, round(y))
-            x2, y2 = min(width, int(round(x + float(w) / sx))), min(height, int(round(y + float(h) / sy)))
+            x2 = min(width, round(x + float(w) / sx))
+            y2 = min(height, round(y + float(h) / sy))
             if x1 < x2 and y1 < y2:
                 result.append(
                     Detection(name, float(conf[i]), (x1, y1, x2, y2))
