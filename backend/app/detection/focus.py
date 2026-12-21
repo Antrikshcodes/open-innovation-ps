@@ -59,7 +59,7 @@ def refine(frame, detections, infer):
             opposite = gear if negative else "no_" + gear
             if any(k.label == opposite and overlap(k.box, d.box) >= 0.2 for k in local):
                 continue
-            hit = Detection(d.label, d.score, (left+l, top+t, left+a, top+z))
+            hit = Detection(d.label, d.score, (left+l, top+t, left+a, top+z), rechecked=True)
             if not belongs(worker, hit, gear):
                 continue
             if any(k.label == opposite and belongs(worker, k, gear) for k in detections):

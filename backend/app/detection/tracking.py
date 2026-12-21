@@ -91,19 +91,22 @@ class Track:
                 result.update(
                     label=gear.title() + (" detected" if positive else " not detected"),
                     class_name=best.label,
+                    rechecked=best.rechecked,
                     confidence=best.score,
                     bbox=best.box,
                 )
         old = self.streak.get(gear, 0)
         self.streak[gear] = old + sign if old * sign > 0 else sign
         history = self.recent.get(gear, []) if old * sign > 0 else []
-        self.recent[gear] = (history + [result["confidence"]])[-3:] if sign else []
+        sample = (result["confidence"], result.get("rechecked", False))
+        self.recent[gear] = (history + [sample])[-3:] if sign else []
         if self.streak[gear] >= 3:
             self.alerted.discard(gear)
         alert = self.streak[gear] <= -3 and gear not in self.alerted
         if alert:
             self.alerted.add(gear)
-            result["trigger_scores"] = self.recent[gear].copy()
+            result["trigger_scores"] = [score for score, _ in self.recent[gear]]
+            result["trigger_rechecks"] = [used for _, used in self.recent[gear]]
         result.update(reason=reason, samples=min(3, abs(self.streak[gear])))
         return result, alert
 

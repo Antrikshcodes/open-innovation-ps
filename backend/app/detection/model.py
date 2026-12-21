@@ -38,6 +38,7 @@ class Detection:
     label: str
     score: float
     box: Box
+    rechecked: bool = False
 
 
 @lru_cache(maxsize=1)

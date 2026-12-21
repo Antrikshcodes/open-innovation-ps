@@ -92,7 +92,10 @@ class Pipeline:
             for gear in person["alerts"]:
                 hit = person[gear]
                 cue = "no-hardhat" if gear == "helmet" else "no-safety vest"
-                scores = ", ".join(f"{score:.1%}" for score in hit["trigger_scores"])
+                scores = ", ".join(
+                    f"{score:.1%}" + (" on crop" if cropped else "")
+                    for score, cropped in zip(hit["trigger_scores"], hit["trigger_rechecks"])
+                )
                 incident = Incident(
                     type=hit["label"],
                     **context,

@@ -22,7 +22,7 @@ def test_mapping_and_no_original_mutation():
     hits = [person]
     result = refine(frame, hits, lambda _: [cue, cue])
     assert hits == [person]
-    assert result == [person, Detection("no_helmet", 0.71, (225, 104, 265, 129))]
+    assert result == [person, Detection("no_helmet", 0.71, (225, 104, 265, 129), rechecked=True)]
 
 
 @pytest.mark.parametrize("items", [
@@ -64,6 +64,11 @@ def test_upload_uses_per_job_recheck_without_changing_shared_model(tmp_path, mon
             assert job["state"] == "complete" and job["recheck"] is enabled
             assert job["latest"]["count"] == int(enabled)
             assert job["summary"]["violation"] == (3 if enabled else 0)
+            if enabled:
+                assert job["latest"]["workers"][0]["helmet"]["rechecked"] is True
+                row = client.get("/api/incidents").json()["items"][0]
+                assert row["description"].count("71.0% on crop") == 3
+                assert row["confidence"] == 0.71
 
 
 def test_full_frame_disagreement_vetoes_new_cue_and_work_is_bounded():
