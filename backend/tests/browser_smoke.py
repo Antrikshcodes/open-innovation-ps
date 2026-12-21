@@ -120,9 +120,19 @@ def check():
         for _ in range(20):
             writer.write(np.zeros((240, 320, 3), dtype=np.uint8))
         writer.release()
+        mode = page.get_by_role("combobox", name="PPE analysis")
+        expect(mode).to_have_value("standard")
+        mode.select_option("recheck")
+        expect(page.get_by_text("Slower and may add false alerts.", exact=False)).to_be_visible()
         page.get_by_label("Choose a video").set_input_files(path)
-        page.get_by_role("button", name="Analyze video").click()
+        with page.expect_response("**/api/video/analyze?*") as accepted:
+            page.get_by_role("button", name="Analyze video").click()
+        assert accepted.value.status == 202
+        job_id = accepted.value.json()["id"]
         expect(page.locator(".badge.complete")).to_be_visible(timeout=60000)
+        job = httpx.get(API + "/api/video/" + job_id).json()
+        assert job["recheck"] and job["summary"]["violation"] == 0
+        mode.select_option("standard")
         # The entire view is a restricted region only in this disposable test.
         zone = httpx.post(
             API + "/api/zones",
