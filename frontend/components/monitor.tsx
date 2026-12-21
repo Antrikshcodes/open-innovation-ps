@@ -48,6 +48,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
   const [summary, summarize] = useState<Job["summary"] | null>(null);
   const [progress, setProgress] = useState<number | null>(0);
   const [running, run] = useState<"camera" | "upload" | null>(null);
+  const [training, setTraining] = useState(false);
   const [profile, setProfile] = useState("upload");
   const [threshold, distance] = useState(2.5);
   const [name, setName] = useState("");
@@ -281,6 +282,21 @@ export default function Monitor({ visible }: { visible: boolean }) {
     }
     await poll();
   }
+  async function sample() {
+    const signal = begin("upload");
+    setTraining(true);
+    setName("Synthetic reel · Training area");
+    phaseSet("Preparing");
+    try {
+      const { id } = await api<{ id: string }>("/api/demo/analyze", {
+        method: "POST",
+        signal,
+      });
+      if (!signal.aborted) await observe(id, signal);
+    } catch (e) {
+      if (!signal.aborted) finish("Failed", message(e));
+    }
+  }
   async function upload() {
     if (!file) return;
     const limit = health?.upload_mb ?? 200;
@@ -293,6 +309,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
       return;
     }
     const signal = begin("upload");
+    setTraining(false);
     setName(file.name);
     const form = new FormData();
     form.append("file", file);
@@ -316,6 +333,10 @@ export default function Monitor({ visible }: { visible: boolean }) {
   }
   if (!visible && !busy) return null;
   const uploadMode = mode === "upload";
+  const sampleMode =
+    uploadMode &&
+    health?.demo &&
+    (busy ? training : query.get("sample") === "1");
   const switchMode = () => {
     setResult(null);
     summarize(null);
@@ -328,7 +349,15 @@ export default function Monitor({ visible }: { visible: boolean }) {
     <>
       {!visible && busy && (
         <div role="status" className="session-bar">
-          <Link href={uploadMode ? "/monitor?mode=upload" : "/monitor"}>
+          <Link
+            href={
+              sampleMode
+                ? "/monitor?mode=upload&sample=1"
+                : uploadMode
+                  ? "/monitor?mode=upload"
+                  : "/monitor"
+            }
+          >
             <Video size={16} />
             {running === "camera" ? "Camera in use" : "Analyzing video"} ·{" "}
             {result?.count ?? 0} incidents
@@ -359,13 +388,22 @@ export default function Monitor({ visible }: { visible: boolean }) {
                 Webcam
               </Link>
               <Link
-                aria-current={uploadMode ? "page" : undefined}
+                aria-current={uploadMode && !sampleMode ? "page" : undefined}
                 onClick={switchMode}
                 href="/monitor?mode=upload"
               >
                 <Upload size={16} />
                 Video upload
               </Link>
+              {health?.demo && health.sample_ready && (
+                <Link
+                  href="/monitor?mode=upload&sample=1"
+                  aria-current={sampleMode ? "page" : undefined}
+                  onClick={switchMode}
+                >
+                  Synthetic reel
+                </Link>
+              )}
             </div>
           )}
         </Heading>
@@ -381,7 +419,10 @@ export default function Monitor({ visible }: { visible: boolean }) {
               size="sm"
               onClick={() => {
                 setName(current.source);
-                setProfile(current.camera);
+                setTraining(current.camera === "training");
+                setProfile(
+                  current.camera === "training" ? "upload" : current.camera,
+                );
                 distance(current.threshold * 100);
                 void observe(current.id, begin("upload"));
               }}
@@ -431,7 +472,9 @@ export default function Monitor({ visible }: { visible: boolean }) {
                           {busy
                             ? phase + "…"
                             : uploadMode
-                              ? "Select footage to analyze"
+                              ? sampleMode
+                                ? "Synthetic reel ready"
+                                : "Select footage to analyze"
                               : "Camera on standby"}
                         </strong>
                       </div>
@@ -467,7 +510,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
                 result.workers.map((w) => (
                   <div className="worker" key={w.track}>
                     <strong>
-                      #{w.track} · {pct(w.confidence)}
+                      W{w.track} · {pct(w.confidence)}
                     </strong>
                     {[w.helmet, w.vest].map((m, i) => (
                       <span key={i}>
@@ -498,44 +541,71 @@ export default function Monitor({ visible }: { visible: boolean }) {
           </div>
           <div className="stack">
             <section className="panel padded controls">
-              <h2>{uploadMode ? "Analyze a video" : "Camera controls"}</h2>
+              <h2>
+                {sampleMode
+                  ? "Synthetic reel"
+                  : uploadMode
+                    ? "Analyze a video"
+                    : "Camera controls"}
+              </h2>
               {uploadMode ? (
                 <>
-                  <label>
-                    Zone profile
-                    <select
-                      disabled={busy}
-                      value={profile}
-                      onChange={(e) => setProfile(e.target.value)}
-                    >
-                      <option value="upload">Uploaded video</option>
-                      {cameras?.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="file">
-                    <FileVideo size={26} />
-                    <strong>{file?.name || "Choose a video"}</strong>
-                    <small>
-                      MP4, MOV, AVI, MKV or WebM
-                      <br />
-                      Up to {health?.upload_mb ?? 200} MB · 30 min · 4K
-                    </small>
-                    <input
-                      aria-label="Choose a video"
-                      type="file"
-                      disabled={busy}
-                      accept="video/*,.mkv,.avi"
-                      onChange={(e) => {
-                        switchMode();
-                        selectFile(e.target.files?.[0] || null);
-                        fail("");
-                      }}
-                    />
-                  </label>
+                  {sampleMode ? (
+                    <div className="observations">
+                      <strong>24 seconds · 8 synthetic stills</strong>
+                      <span>
+                        Real detections on repeated images. Tracks restart at
+                        each cut. The training profile starts with a restricted
+                        area.
+                      </span>
+                      <small>
+                        Simuletic · CC BY-NC 4.0 · Noncommercial use only
+                      </small>
+                      {!health?.sample_ready && (
+                        <small>
+                          Run bash scripts/rehearse.sh --synthetic first.
+                        </small>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      <label>
+                        Zone profile
+                        <select
+                          disabled={busy}
+                          value={profile}
+                          onChange={(e) => setProfile(e.target.value)}
+                        >
+                          <option value="upload">Uploaded video</option>
+                          {cameras?.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="file">
+                        <FileVideo size={26} />
+                        <strong>{file?.name || "Choose a video"}</strong>
+                        <small>
+                          MP4, MOV, AVI, MKV or WebM
+                          <br />
+                          Up to {health?.upload_mb ?? 200} MB · 30 min · 4K
+                        </small>
+                        <input
+                          aria-label="Choose a video"
+                          type="file"
+                          disabled={busy}
+                          accept="video/*,.mkv,.avi"
+                          onChange={(e) => {
+                            switchMode();
+                            selectFile(e.target.files?.[0] || null);
+                            fail("");
+                          }}
+                        />
+                      </label>
+                    </>
+                  )}
                   {(busy || phase === "Complete") && (
                     <div>
                       <progress
@@ -594,23 +664,32 @@ export default function Monitor({ visible }: { visible: boolean }) {
                   </Button>
                 </>
               )}
-              <label>
-                Visual gap · {threshold}% of frame diagonal
-                <input
-                  type="range"
-                  aria-label="Proximity threshold"
-                  disabled={busy}
-                  min={0}
-                  max={20}
-                  step={0.5}
-                  value={threshold}
-                  onChange={(e) => distance(+e.target.value)}
-                />
-              </label>
-              <small>
-                Zero flags visual overlap only. Review recommended. No physical
-                distance is inferred.
-              </small>
+              {sampleMode ? (
+                <small>
+                  Visual gap · 2.5% of frame diagonal. Check proximity in the
+                  image only.
+                </small>
+              ) : (
+                <>
+                  <label>
+                    Visual gap · {threshold}% of frame diagonal
+                    <input
+                      type="range"
+                      aria-label="Proximity threshold"
+                      disabled={busy}
+                      min={0}
+                      max={20}
+                      step={0.5}
+                      value={threshold}
+                      onChange={(e) => distance(+e.target.value)}
+                    />
+                  </label>
+                  <small>
+                    Zero flags visual overlap only. Review recommended. No
+                    physical distance is inferred.
+                  </small>
+                </>
+              )}
               <Link className="more" href="/zones">
                 Edit restricted zones →
               </Link>
@@ -621,17 +700,27 @@ export default function Monitor({ visible }: { visible: boolean }) {
                 </Button>
               ) : (
                 <Button
-                  disabled={!!missing || !health || (uploadMode && !file)}
-                  onClick={uploadMode ? upload : start}
+                  disabled={
+                    !!missing ||
+                    !health ||
+                    (uploadMode && (sampleMode ? !health?.sample_ready : !file))
+                  }
+                  onClick={sampleMode ? sample : uploadMode ? upload : start}
                 >
                   <Play />
-                  {uploadMode ? "Analyze video" : "Start monitoring"}
+                  {sampleMode
+                    ? "Run sample analysis"
+                    : uploadMode
+                      ? "Analyze video"
+                      : "Start monitoring"}
                 </Button>
               )}
               <small>
-                {uploadMode
-                  ? "The server deletes uploaded footage after processing."
-                  : "Your browser will request permission. Stopping releases the camera."}{" "}
+                {sampleMode
+                  ? "The synthetic reel stays on this computer."
+                  : uploadMode
+                    ? "The server deletes uploaded footage after processing."
+                    : "Your browser will request permission. Stopping releases the camera."}{" "}
                 Incident images use the configured evidence store.
               </small>
             </section>

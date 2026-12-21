@@ -1601,6 +1601,10 @@ label:focus-within:has(input[type="file"]) {
   padding: 20px 24px;
   border-left: 4px solid var(--orange);
 }
+.demo-guide .row {
+  flex-wrap: wrap;
+  gap: 4px;
+}
 .demo-guide .eyebrow {
   color: #994400;
   margin-bottom: 4px;
@@ -1618,6 +1622,10 @@ label:focus-within:has(input[type="file"]) {
   font-weight: 570;
   background: #f5f4f0;
   border-radius: 8px;
+}
+.demo-guide a[aria-current="step"] {
+  background: var(--orange);
+  color: var(--ink);
 }
 .demo-guide a:hover {
   background: #ffe3cc;

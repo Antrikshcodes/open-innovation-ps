@@ -24,6 +24,7 @@ import { useData, dateTime, type Stats } from "@/lib/api";
 import { useSystem } from "./shell";
 import { Button } from "./ui/button";
 import { PanelTitle, Heading, Empty, ErrorBox, Badge } from "./common";
+import { DemoGuide } from "./demo-guide";
 import { Sessions } from "./live";
 import { Blueprint } from "./blueprint";
 import { Breakdown } from "./breakdown";
@@ -151,28 +152,12 @@ export default function Overview({
       {s && (
         <div className="stack">
           {!analytics && health?.demo && (
-            <section className="demo-guide panel">
-              <div>
-                <div className="eyebrow">Local demo</div>
-                <h2>From footage to a reviewed incident</h2>
-                <small>
-                  This run is isolated. Restart demo mode for a fresh workspace.
-                </small>
-              </div>
-              <div className="actions">
-                {[
-                  ["/zones", "Set a boundary"],
-                  ["/monitor?mode=upload", "Analyze clip"],
-                  ["/timeline", "Review evidence"],
-                  ["/analytics", "See trends"],
-                ].map(([href, label], i) => (
-                  <Link key={href} href={href}>
-                    <b>{i + 1}</b>
-                    {label}
-                  </Link>
-                ))}
-              </div>
-            </section>
+            <DemoGuide
+              ready={health.sample_ready}
+              session={
+                s.recent.find((i) => i.evidence && i.session_id)?.session_id
+              }
+            />
           )}
           {!analytics && <Sessions sessions={s.active || []} />}
           <div className="tiles">
