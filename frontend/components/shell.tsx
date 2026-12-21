@@ -245,6 +245,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               <strong>{routes.find((r) => r.href === path)?.label}</strong>
             </div>
             <div className="inline">
+              {health?.demo && <span className="demo-tag">Demo</span>}
               <Live />
               <span className="calendar">
                 <CalendarDays size={16} />

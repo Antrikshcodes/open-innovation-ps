@@ -285,7 +285,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
   async function sample() {
     const signal = begin("upload");
     setTraining(true);
-    setName("Synthetic reel · Training area");
+    setName("Synthetic reel · Training profile");
     phaseSet("Preparing");
     try {
       const { id } = await api<{ id: string }>("/api/demo/analyze", {
@@ -407,6 +407,21 @@ export default function Monitor({ visible }: { visible: boolean }) {
             </div>
           )}
         </Heading>
+        {result && result.count > 0 && (
+          <Link
+            className="notice"
+            href={"/timeline?session=" + result.session_id}
+          >
+            <TriangleAlert size={16} />
+            {result.count} flagged · Open risk timeline →
+          </Link>
+        )}
+        {phase === "Complete" && result && !result.count && (
+          <div className="notice">
+            No alerts from this run. Check the worker observations and active
+            zones below. Uncertain PPE stays unassessed.
+          </div>
+        )}
         <ErrorBox error={offline} retry={reload} />
         <ErrorBox error={error} />
         {!busy && current && (
@@ -498,7 +513,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
             <div className="panel padded">
               <div className="row">
                 <h2>Worker detections</h2>
-                <small>Latest sample</small>
+                <small>Latest sample · ? means uncertain</small>
               </div>
               {!result?.workers.length ? (
                 <p className="muted">
@@ -753,15 +768,6 @@ export default function Monitor({ visible }: { visible: boolean }) {
                     consistent samples for a PPE decision.
                   </small>
                 </div>
-              )}
-              {result && result.count > 0 && (
-                <Link
-                  className="notice"
-                  href={"/timeline?session=" + result.session_id}
-                >
-                  <TriangleAlert size={16} />
-                  {result.count} flagged · Open risk timeline →
-                </Link>
               )}
               {result && (
                 <>
