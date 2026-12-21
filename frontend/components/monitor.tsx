@@ -47,6 +47,8 @@ export default function Monitor({ visible }: { visible: boolean }) {
   const [result, setResult] = useState<Result | null>(null);
   const [progress, setProgress] = useState<number | null>(0);
   const [running, run] = useState<"camera" | "upload" | null>(null);
+  const [profile, setProfile] = useState("upload");
+  const [threshold, distance] = useState(2.5);
   const [name, setName] = useState("");
   const active = useRef<AbortController | null>(null);
   const video = useRef<HTMLVideoElement>(null),
@@ -143,8 +145,9 @@ export default function Monitor({ visible }: { visible: boolean }) {
       };
       const ws = new WebSocket(
         API.replace(/^http/, "ws") +
-          "/ws/monitor" +
-          (saved ? "?camera=" + saved.id : ""),
+          "/ws/monitor?threshold=" +
+          threshold / 100 +
+          (saved ? "&camera=" + saved.id : ""),
       );
       socket.current = ws;
       const canvas = document.createElement("canvas");
@@ -225,11 +228,17 @@ export default function Monitor({ visible }: { visible: boolean }) {
     form.append("file", file);
     phaseSet("Uploading");
     try {
-      const { id } = await api<{ id: string }>("/api/video/analyze", {
-        method: "POST",
-        body: form,
-        signal,
-      });
+      const { id } = await api<{ id: string }>(
+        "/api/video/analyze?camera=" +
+          encodeURIComponent(profile) +
+          "&threshold=" +
+          threshold / 100,
+        {
+          method: "POST",
+          body: form,
+          signal,
+        },
+      );
       job.current = id;
       phaseSet("Analyzing");
       async function poll() {
@@ -401,6 +410,20 @@ export default function Monitor({ visible }: { visible: boolean }) {
                       </span>
                     ))}
                     <Badge value={w.state} />
+                    {w.zones.map((id) => (
+                      <Badge
+                        key={id}
+                        value={
+                          result.zones.find((z) => z.id === id)?.name ||
+                          "Inside zone"
+                        }
+                      />
+                    ))}
+                    {w.near.map((id) => (
+                      <span key={id} className="badge medium">
+                        Near M{id} · check
+                      </span>
+                    ))}
                   </div>
                 ))
               )}
@@ -411,6 +434,21 @@ export default function Monitor({ visible }: { visible: boolean }) {
               <h2>{uploadMode ? "Analyze a video" : "Camera controls"}</h2>
               {uploadMode ? (
                 <>
+                  <label>
+                    Zone profile
+                    <select
+                      disabled={busy}
+                      value={profile}
+                      onChange={(e) => setProfile(e.target.value)}
+                    >
+                      <option value="upload">Uploaded video</option>
+                      {cameras?.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <label className="file">
                     <FileVideo size={26} />
                     <strong>{file?.name || "Choose a video"}</strong>
@@ -487,6 +525,26 @@ export default function Monitor({ visible }: { visible: boolean }) {
                   </Button>
                 </>
               )}
+              <label>
+                Visual gap · {threshold}% of frame diagonal
+                <input
+                  type="range"
+                  aria-label="Proximity threshold"
+                  disabled={busy}
+                  min={0}
+                  max={20}
+                  step={0.5}
+                  value={threshold}
+                  onChange={(e) => distance(+e.target.value)}
+                />
+              </label>
+              <small>
+                Zero flags visual overlap only. Review recommended. No physical
+                distance is inferred.
+              </small>
+              <Link className="more" href="/zones">
+                Edit restricted zones →
+              </Link>
               {busy ? (
                 <Button variant="destructive" onClick={stop}>
                   <Square size={14} />
@@ -505,11 +563,28 @@ export default function Monitor({ visible }: { visible: boolean }) {
                 {uploadMode
                   ? "The server deletes uploaded footage after processing."
                   : "Your browser will request permission. Stopping releases the camera."}{" "}
-                Incident images stay on this Mac.
+                Incident images use the configured evidence store.
               </small>
             </section>
             <section className="panel padded controls">
               <h2>Session summary</h2>
+              {result && (
+                <>
+                  <small>
+                    Session {result.session_id.slice(0, 8)} ·{" "}
+                    {result.zones.length} active zones
+                  </small>
+                  <div className="row">
+                    Machines in frame<strong>{result.machinery.length}</strong>
+                  </div>
+                  {result.machinery.map((m) => (
+                    <div key={m.id} className="row">
+                      M{m.id} · {m.label}
+                      <small>{pct(m.confidence)}</small>
+                    </div>
+                  ))}
+                </>
+              )}
               <div className="row">
                 Workers in frame<strong>{result?.workers.length ?? "—"}</strong>
               </div>
@@ -517,7 +592,15 @@ export default function Monitor({ visible }: { visible: boolean }) {
                 Incidents generated<strong>{result?.count ?? 0}</strong>
               </div>
               <Button variant="outline" asChild>
-                <Link href="/incidents">Review incidents</Link>
+                <Link
+                  href={
+                    result
+                      ? "/incidents?session_id=" + result.session_id
+                      : "/incidents"
+                  }
+                >
+                  Review incidents
+                </Link>
               </Button>
             </section>
           </div>

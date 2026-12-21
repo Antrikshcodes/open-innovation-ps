@@ -5,6 +5,7 @@ export const API = (
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
 ).replace(/\/$/, "");
 export type Health = {
+  assistant: boolean;
   status: string;
   model: {
     state: "missing" | "installed" | "ready" | "error";
@@ -22,6 +23,23 @@ export type Camera = {
   status: string;
 };
 export type Incident = {
+  camera_id: string | null;
+  session_id: string | null;
+  zone_id: string | null;
+  zone_name: string | null;
+  worker_id: number | null;
+  machine_id: number | null;
+  machine: string | null;
+  notes: string | null;
+  resolution: string | null;
+  resolved_at: string | null;
+  reviews?: {
+    id: string;
+    timestamp: string;
+    notes: string;
+    resolution: string;
+    status: string;
+  }[];
   id: string;
   timestamp: string;
   source: string;
@@ -52,7 +70,13 @@ export type Stats = {
 };
 export type Match = { label: string; confidence: number | null };
 export type Result = {
+  session_id: string;
+  camera_id: string;
+  machinery: { id: number; label: string; confidence: number }[];
+  zones: Zone[];
   workers: {
+    zones: string[];
+    near: number[];
     track: number;
     state: string;
     helmet: Match;
