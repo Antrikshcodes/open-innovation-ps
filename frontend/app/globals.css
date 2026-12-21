@@ -1737,6 +1737,22 @@ label:focus-within:has(input[type="file"]) {
   font-size: 13px;
   font-weight: 560;
 }
+.time-toolbar {
+  flex-wrap: wrap;
+}
+.worker-focus {
+  border-radius: 6px;
+  padding: 5px 8px;
+  border: 1px solid #6b737b;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12px;
+}
+.time-toolbar .worker-focus[aria-pressed="true"] {
+  color: #ffb47b;
+  background: #38291f;
+  border-color: #b46228;
+}
 .time-toolbar svg {
   color: #ff9f56;
 }
@@ -1761,7 +1777,7 @@ label:focus-within:has(input[type="file"]) {
 .time-image span {
   position: absolute;
   right: 12px;
-  bottom: 10px;
+  top: 10px;
   display: flex;
   align-items: center;
   gap: 5px;

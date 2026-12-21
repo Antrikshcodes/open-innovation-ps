@@ -23,10 +23,12 @@ import { Button } from "@/components/ui/button";
 import { Badge, Heading, ErrorBox, Empty } from "@/components/common";
 import { useSystem } from "@/components/shell";
 import IncidentDetail from "@/components/incident-detail";
+import { Spotlight } from "@/components/spotlight";
 import { TimeRail } from "@/components/time-rail";
 import Loading from "../loading";
 
-function Evidence({ flag }: { flag: Flag }) {
+function Evidence({ flag, focus }: { flag: Flag; focus: boolean }) {
+  const [size, setSize] = useState<{ width: number; height: number }>();
   const [broken, hide] = useState(false);
   return (
     <div className="time-image">
@@ -48,8 +50,14 @@ function Evidence({ flag }: { flag: Flag }) {
             height={720}
             src={API + flag.evidence}
             alt={"Evidence for " + flag.type + " on worker " + flag.worker_id}
+            onLoad={({ currentTarget: img }) =>
+              setSize({ width: img.naturalWidth, height: img.naturalHeight })
+            }
             onError={() => hide(true)}
           />
+          {focus && size && flag.bbox && (
+            <Spotlight box={flag.bbox} {...size} />
+          )}
           <span>
             <ArrowUpRight size={16} />
             Full size
@@ -64,6 +72,7 @@ const limit = 60;
 function Review({ session }: { session: string }) {
   const { interval } = useSystem();
   const [page, move] = useState(0);
+  const [focus, highlight] = useState(true);
   const [openOnly, filter] = useState(false);
   const [selection, select] = useState("");
   const [dialog, inspect] = useState("");
@@ -154,10 +163,19 @@ function Review({ session }: { session: string }) {
           >
             <div className="time-toolbar row">
               <span className="inline">
-                <ScanLine size={17} /> Evidence · {page * limit + index + 1} /{" "}
-                {total}
+                <ScanLine size={17} /> {page * limit + index + 1} / {total}
               </span>
               <div className="inline">
+                {flag.bbox && flag.worker_id && (
+                  <button
+                    type="button"
+                    className="worker-focus"
+                    aria-pressed={focus}
+                    onClick={() => highlight(!focus)}
+                  >
+                    Focus W{flag.worker_id}
+                  </button>
+                )}
                 <Button
                   variant="ghost"
                   size="icon"
@@ -180,7 +198,7 @@ function Review({ session }: { session: string }) {
                 </Button>
               </div>
             </div>
-            <Evidence key={flag.id} flag={flag} />
+            <Evidence key={flag.id} flag={flag} focus={focus} />
             <TimeRail items={items} index={index} pick={pick} />
             <div className="padded stack">
               <div className="row flex-wrap">
@@ -191,7 +209,7 @@ function Review({ session }: { session: string }) {
                 </div>
               </div>
               <div className="time-facts">
-                <strong>Worker #{flag.worker_id}</strong>
+                <strong>Worker W{flag.worker_id}</strong>
                 {flag.zone_name && (
                   <span className="inline">
                     <MapPinned size={15} />
