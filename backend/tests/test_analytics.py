@@ -28,3 +28,21 @@ def test_summary(tmp_path):
     assert stats["total"] == 2 and stats["dismissed"] == 1 and stats["reviewed"] == 1
     assert stats["cameras"] == {"Browser webcam": 2}
     assert c.get("/api/analytics?zone_id=other").json()["total"] == 0
+
+
+def test_reports(tmp_path):
+    c = TestClient(create_app(tmp_path))
+    incident = c.post("/api/incidents", json=record | {"source": "=1+1"}).json()
+    url = "/api/reports/export?kind="
+    assert c.get(url + "zone&format=csv").status_code == 422
+    for kind in (
+        "daily",
+        "weekly",
+        "incident",
+        "camera&camera_id=default",
+        "zone&zone_id=gate",
+    ):
+        response = c.get(url + kind + "&format=csv")
+        assert incident["id"] in response.text and "'=1+1" in response.text
+        assert c.get(url + kind + "&format=pdf").content.startswith(b"%PDF-")
+    assert len(c.get("/api/reports").json()) == 10

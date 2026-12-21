@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.api.reports import report_routes
 from app.api.routes import router
 from app.api.zones import zone_routes
 from app.config import DATA, LIMIT, ORIGINS
@@ -17,6 +18,7 @@ def create_app(root=DATA, model=None):
     sessions = Sessions(repo, model or Detector())
     app.include_router(router(repo, sessions))
     app.include_router(zone_routes(repo))
+    app.include_router(report_routes(repo))
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
