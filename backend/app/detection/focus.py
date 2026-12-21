@@ -6,7 +6,7 @@ from app.detection.tracking import belongs, overlap
 
 
 def refine(frame, detections, infer):
-    """Add unopposed cues from up to two upper-body views of tracked candidates."""
+    """Recheck unresolved items on at most two people per sampled frame."""
     height, width = frame.shape[:2]
     workers = sorted(
         (p for p in detections if p.label == "person" and p.score >= PERSON_CONF),
@@ -16,6 +16,18 @@ def refine(frame, detections, infer):
     for worker in workers[:2]:
         x, y, r, b = worker.box
         size = max(r - x, b - y)
+        # Large workers already have substantial detail in the full-frame pass.
+        # Never promote a new positive from an enlarged view of a large subject.
+        allow_positive = size < max(width, height) * 0.45
+        needed = set()
+        for gear in ("helmet", "vest"):
+            matches = [k for k in detections if k.label in (gear, "no_" + gear)
+                       and belongs(worker, k, gear)]
+            if not any(k.score >= (PPE_CONF if k.label == gear else NEGATIVE_CONF)
+                       for k in matches):
+                needed.add(gear)
+        if not needed:
+            continue
         side = max(r - x, 0.75 * size)
         cx, cy = (x + r) / 2, y + 0.27 * size
         left, top = max(0, round(cx - side/2)), max(0, round(cy - side/2))
@@ -28,7 +40,7 @@ def refine(frame, detections, infer):
             negative = d.label.startswith("no_")
             gear = d.label.removeprefix("no_")
             threshold = NEGATIVE_CONF if negative else PPE_CONF
-            if gear not in ("helmet", "vest") or d.score < threshold:
+            if gear not in needed or d.score < threshold or (not negative and not allow_positive):
                 continue
             l, t, a, z = d.box
             if min(l, t, right - left - a, bottom - top - z) < 2:

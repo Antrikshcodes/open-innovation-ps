@@ -9,6 +9,15 @@ person = Detection("person", 0.88, (200, 100, 300, 300))
 cue = Detection("no_helmet", 0.71, (50, 25, 90, 50))
 
 
+def test_skip_resolved_items_and_limit_new_positives_to_small_subjects():
+    hits = [person, Detection("helmet", 0.88, (225, 104, 265, 129)),
+            Detection("vest", 0.86, (210, 160, 275, 230))]
+    assert refine(frame, hits, lambda _: pytest.fail("unnecessary second pass")) == hits
+    positive = Detection("helmet", 0.88, cue.box)
+    assert len(refine(frame, [person], lambda _: [positive])) == 2
+    assert refine(frame[:340, :360], [person], lambda _: [positive]) == [person]
+
+
 def test_mapping_and_no_original_mutation():
     hits = [person]
     result = refine(frame, hits, lambda _: [cue, cue])
