@@ -21,6 +21,7 @@ from app.storage.repository import Repository
 def inspect(model, frames):
     classes = Counter()
     alerts = Counter()
+    associated = Counter()
     timings = []
     workers = 0
     with TemporaryDirectory() as folder:
@@ -32,6 +33,9 @@ def inspect(model, frames):
             classes.update(d["label"] for d in result["detections"])
             alerts.update(i["type"] for i in result["incidents"])
             workers += len(result["workers"])
+            for worker in result["workers"]:
+                for gear in ("helmet", "vest"):
+                    associated[worker[gear]["label"]] += 1
     if not timings:
         raise ValueError("No samples decoded")
     print(
@@ -49,6 +53,7 @@ def inspect(model, frames):
         round(median(timings[1:]), 1) if len(timings) > 1 else "n/a",
     )
     print("Raw boxes by class", dict(classes))
+    print("Worker equipment decisions", dict(associated))
     print("PPE and proximity incidents", dict(alerts))
     if not workers:
         print("No accepted worker tracks. Choose clearer footage before demonstrating.")
@@ -85,7 +90,10 @@ if __name__ == "__main__":
     if not 1 <= args.samples <= 9000:
         parser.error("Choose 1 to 9000 samples.")
     detector = Detector()
-    detector.load()
+    try:
+        detector.load()
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     workers = inspect(detector, frames(args.clip, args.samples))
     if args.clip and not workers:
         raise SystemExit(2)

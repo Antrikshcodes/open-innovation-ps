@@ -15,7 +15,9 @@ class Model:
 
 def test_rehearsal_uses_temporary_data(capsys):
     assert inspect(Model(), [(np.zeros((100, 100, 3), np.uint8), 0, None)]) == 1
-    assert "worker observations 1" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "worker observations 1" in out
+    assert "Uncertain detection\x27: 2" in out
 
 
 def test_reject_bad_sample(tmp_path):
