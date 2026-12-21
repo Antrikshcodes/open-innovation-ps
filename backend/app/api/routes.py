@@ -240,15 +240,14 @@ def router(repo, sessions, *, demo=None):
 
     @api.get("/api/video/{key}")
     async def job(key: str, after: int | None = Query(None, ge=0)):
-        data = dict(require(sessions.jobs.get(key)))
+        data = require(sessions.job(key))
         if after is not None and data["samples"] == after:
             data["latest"] = None
         return data
 
     @api.delete("/api/video/{key}")
     async def cancel(key: str):
-        job = require(sessions.jobs.get(key))
-        job["cancel"] = True
+        require(sessions.job(key, cancel=True))
         return {"id": key}
 
     @api.websocket("/ws/events")

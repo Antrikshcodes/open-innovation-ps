@@ -199,16 +199,34 @@ class Sessions:
                 None,
             )
 
+    def job(self, key, *, cancel=False):
+        """Keep each poll consistent with one publication of an immutable sample."""
+        with self.lock:
+            job = self.jobs.get(key)
+            if job is None:
+                return None
+            if cancel and job["state"] in ("queued", "running"):
+                job["cancel"] = True
+            return job.copy()
+
+    def discard_reservation(self, key):
+        with self.lock:
+            if self.jobs.get(key, {}).get("state") == "queued":
+                self.jobs.pop(key)
+
     def video(self, key, path: Path, *, synthetic=False):
-        job = self.jobs[key]
+        with self.lock:
+            job = self.jobs[key]
+        outcome = "cancelled"
+        error = None
         session = None
         try:
             if job["cancel"]:
-                job["state"] = "cancelled"
                 return
             self.model.load()
             session = self.start(job["source"], job["camera"], job["threshold"])
-            job["state"] = "running"
+            with self.lock:
+                job["state"] = "running"
             pipeline = Pipeline(
                 self.model,
                 self.repo,
@@ -220,7 +238,6 @@ class Sessions:
             scene = 0
             for frame, offset, progress in sample_video(path):
                 if job["cancel"]:
-                    job["state"] = "cancelled"
                     return
                 if synthetic and int(offset // 3) != scene:
                     scene = int(offset // 3)
@@ -235,26 +252,46 @@ class Sessions:
                         worker["helmet"]["label"] == "Helmet detected"
                     )
                     summary["vests"] += int(worker["vest"]["label"] == "Vest detected")
-                job.update(
-                    latest=latest,
-                    progress=progress,
-                    samples=job["samples"] + 1,
-                    summary=summary,
-                )
-            if job["cancel"]:
-                job["state"] = "cancelled"
-            else:
-                job.update(state="complete", progress=100)
+                with self.lock:
+                    job.update(
+                        latest=latest,
+                        progress=progress,
+                        samples=job["samples"] + 1,
+                        summary=summary,
+                    )
+            outcome = "complete"
         except Exception as exc:
             LOGGER.exception("Video analysis failed")
-            job.update(
-                state="failed",
-                error=str(exc)
+            outcome = "failed"
+            error = (
+                str(exc)
                 if isinstance(exc, ValueError)
-                else "Unable to process video. Check server logs.",
+                else "Unable to process video. Check server logs."
             )
         finally:
-            if not synthetic:
-                path.unlink(missing_ok=True)
-            if session:
-                self.stop(session)
+            # Keep the slot occupied until both the upload and the session are closed.
+            try:
+                if not synthetic:
+                    path.unlink(missing_ok=True)
+            except OSError:
+                LOGGER.exception("Upload cleanup failed")
+                outcome, error = (
+                    "failed",
+                    "Unable to remove temporary video. Check server storage.",
+                )
+            try:
+                if session:
+                    self.stop(session)
+            except Exception:
+                LOGGER.exception("Session finalization failed")
+                outcome, error = (
+                    "failed",
+                    "Unable to finalize session. Check server storage.",
+                )
+            with self.lock:
+                if outcome == "complete":
+                    if job["cancel"]:
+                        outcome = "cancelled"
+                    else:
+                        job["progress"] = 100
+                job.update(state=outcome, error=error)

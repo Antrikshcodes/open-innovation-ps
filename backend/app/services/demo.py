@@ -20,7 +20,6 @@ class Rehearsal:
         self.current = self.fresh()
 
     def fresh(self):
-
         return self.factory(
             Path(mkdtemp(prefix="session.", dir=self.base)), self.model, demo=self
         )
@@ -81,7 +80,7 @@ class Rehearsal:
                         )
                     )
             except Exception:
-                sessions.jobs.pop(key, None)
+                sessions.discard_reservation(key)
                 raise
             tasks.add_task(sessions.video, key, self.sample, synthetic=True)
             return {"id": key}
