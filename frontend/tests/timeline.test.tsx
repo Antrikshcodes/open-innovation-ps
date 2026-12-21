@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { renderToStaticMarkup as render } from "react-dom/server";
+import { frameLabel, moments, timecode, type Flag } from "@/lib/timeline";
+import { TimeRail } from "@/components/time-rail";
+test("clip time zero and midnight are distinct from elapsed processing time", () => {
+  const t = "2026-01-02T00:00:03.050Z";
+  assert.equal(frameLabel({ timestamp: t, offset: 0 }), "00:00.000");
+  assert.equal(frameLabel({ timestamp: t, offset: null }), "00:00:03.050");
+  assert.equal(timecode(59.9999), "01:00.000");
+});
+test("coincident alerts remain selectable without covering each other", () => {
+  const items = [0, 0, 1.5].map((offset) => ({ offset })) as Flag[];
+  assert.deepEqual(moments(items), [
+    { time: 0, indices: [0, 1] },
+    { time: 1.5, indices: [2] },
+  ]);
+  const html = render(<TimeRail items={items} index={1} pick={() => {}} />);
+  assert.equal(html.match(/<button/g)?.length, 2);
+  assert.match(html, /00:00.000 · 2 alerts" aria-pressed="true"/);
+});
