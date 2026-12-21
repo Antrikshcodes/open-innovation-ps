@@ -1,13 +1,13 @@
-# The 2 minute 40 second live demonstration
+# Live demonstration in 2 minutes 40 seconds
 
-Use the [local demo](http://127.0.0.1:3100) after the [setup and media checks](../DEMO.md). Start in a fresh rehearsal with a verified reel. The input and starting boundary are controlled. SiteGuard runs the actual detector. Numerical results can vary. Never promise a particular class or count.
+Use the [local demo](http://127.0.0.1:3100) after the [setup and media checks](demo-checklist.md). Start in a fresh rehearsal with a verified reel. The input and starting boundary are controlled. SiteGuard runs the actual detector. Numerical results can vary. Never promise a particular class or count.
 
 | Time and feature | Click | Look for | Say aloud | What this establishes |
 | --- | --- | --- | --- | --- |
 | 0:00–0:12 Overview | Open **Overview** | Local demo or Demo, zero incidents and an unassessed compliance value | “This is an empty local rehearsal. Every alert we’re about to review will come from this run.” | A clean starting point |
 | 0:12–0:25 Inputs | **Try synthetic reel** | Live monitoring with Webcam, Video upload and Synthetic reel | “For repeatability I’m using eight synthetic stills, each repeated for three seconds. You can also select a file or a webcam.” | Controlled input, genuine processing |
 | 0:25–0:45 Inference | **Run sample analysis** once | Progress, annotated preview and then Complete. Processing may finish quickly | “The laptop samples the reel and starts fresh tracks at each scene cut. W numbers last only within this session.” | On-device analysis |
-| 0:45–1:03 PPE | Read **Session summary** and **Worker detections** | Attributed helmets and vests, uncertainty, counts across repeated observations | “The model needs explicit evidence of missing gear three times in a row. An unclear vest stays uncertain.” | Absence of a positive box cannot convict a worker |
+| 0:45–1:03 PPE | Read **Session summary** and **Worker detections** | Attributed helmets and vests, uncertainty, counts across repeated observations | “The model needs explicit evidence of missing gear three times in a row. An unclear vest stays uncertain.” | A missing detection alone leaves gear status uncertain |
 | 1:03–1:25 Spatial rule | **Open risk timeline**, then a marker labelled × if available | Multiple alerts at one offset. In the saved example, 00:09 shows three in Training area | “The highlighted worker’s bottom-center point is inside our boundary. That can trigger review even with equipment visible.” | Independent spatial and PPE rules |
 | 1:25–1:43 Evidence | Toggle **Focus W…**, then **Next alert**. Click **Full size** and return to the tab if useful | The highlight moves between workers. Full size opens the stored annotated JPEG | “Here’s exactly who this alert refers to within the frame. The original evidence stays available.” | Traceability and context |
 | 1:43–2:04 Response | **Review alert**, enter “Checked the anchor against the training boundary” in **Review notes**, then **Mark reviewed**. Choose **Open** | Confirmation and one fewer open alert after refresh | “I’ve checked the evidence. Closing a case requires a separate resolution.” | Review and resolution are different actions |

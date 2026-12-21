@@ -31,6 +31,12 @@ The standalone model tests use installed weights. The real WebSocket test also r
 
 Workflow dispatch also requests a hosted macOS CPU run. Hosted runners can queue. No workflow tests a physical webcam or proves MPS usage. Browser artifacts include empty overview screenshots and a timeline view with the media area masked. The workflow exercises a local test account configuration. The synthetic media attribution and restrictions apply to the reel, which stays outside Git.
 
+## Stage readiness
+
+With the [synthetic rehearsal](pitch/demo-checklist.md) running and empty, run `bash scripts/check.sh --pitch`. The check uses the fixed loopback addresses of the demo, verifies the local sample digest and checks for prior activity or configured profiles before requesting a model load. It fails if the API reports a different workspace, storage mode or detector runtime. The check never creates a zone, uploads a clip or resets the workspace. Test its failure paths with `(cd backend && .venv/bin/python -m pytest -q tests/test_pitch_check.py)`.
+
+The [Chromium test](../backend/tests/browser_smoke.py) runs the real guided analysis after reset. It selects a marker with simultaneous alerts and verifies that **Next alert** changes worker while keeping that marker selected. It saves a note, checks the reviewed state and selects the open queue.
+
 ## Browser rehearsal
 
 The browser check starts at `http://127.0.0.1:3100` and requires an empty demo API at port 8100. It refuses normal mode. Run against a fresh rehearsal with the sample prepared. Use the workflow for Playwright installation and virtual camera flags. This is a destructive test of the disposable demo workspace, including the reset control. It never needs real worker footage.

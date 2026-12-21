@@ -53,6 +53,6 @@ We’re looking for a site partner to test that workflow. Think back to those fi
 ## Rehearsal notes
 
 - Begin looking at the judges. Let them answer the question silently. Say W9 as “worker nine” and PPE as “protective equipment” on first use.
-- For a longer slot, pause after slide 4, switch to the [guided demonstration](../DEMO.md) and resume on slide 5. Allow about five and a half minutes in total.
+- For a longer slot, pause after slide 4, switch to the [guided demonstration](live-demo-script.md) and resume on slide 5. Allow six minutes including the window switch.
 - If time runs short, cut the explanation of the review history and the second pilot question. Keep the synthetic disclosure, the uncertainty rule and the ask.
 - Use these worker IDs only for the saved example. If the live model output differs, describe the IDs and findings on the screen.

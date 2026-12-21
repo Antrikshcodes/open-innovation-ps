@@ -1,5 +1,7 @@
 # SiteGuard AI · Three-minute demo
 
+For the judging round, use the [stage checklist](pitch/demo-checklist.md), [timed slide pitch](pitch/3-minute-pitch.md) and [shorter live walkthrough](pitch/live-demo-script.md). The three-minute tour below also works on its own.
+
 ## Before the audience arrives
 
 Use the native Mac setup from the [README](../README.md). Run the following in the repository root after setup.
@@ -9,7 +11,7 @@ bash scripts/rehearse.sh --synthetic
 bash scripts/start.sh --demo
 ```
 
-The first command needs internet. It prepares the test reel, runs the real detector against it and builds the console. The second starts a new local workspace with OpenCV CPU inference and local assistant queries. It works offline after preparation. In another terminal run `bash scripts/check.sh --demo`. Open [the console](http://127.0.0.1:3100) and verify the **Local demo** label before sharing the screen. Use the default sampling thresholds. The rehearsal API listens on 8100. The normal workspace uses ports 3000 and 8000.
+The first command needs internet. It prepares the test reel, runs the real detector against it and builds the console. The second starts a new local workspace with OpenCV CPU inference and local assistant queries. It works offline after preparation. In another terminal run `bash scripts/check.sh --pitch` before the guided reel to verify a clean demo and load the detector. For an approved upload or a rehearsal already in progress, use `bash scripts/check.sh --demo` to check connectivity. Open [the console](http://127.0.0.1:3100) and verify the **Local demo** label before sharing the screen. Use the default sampling thresholds. The rehearsal API listens on 8100. The normal workspace uses ports 3000 and 8000.
 
 **Media choice.** The optional reel uses eight synthetic validation stills by [Simuletic](https://github.com/Simuletic/cctv-ppe-compliance-detection-dataset/tree/c196a62478bf9789d2e71fe47dff42133b4a6010) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The script resizes them, adds credit and repeats each for three seconds. Keep the attribution and companion text file. Use only for permitted noncommercial evaluation. Check event conditions before presenting. These are different scenes, so a boundary across the reel demonstrates software behavior only. The source is synthetic and the detector outputs are real.
 
