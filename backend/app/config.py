@@ -28,3 +28,7 @@ PERSON_CONF = confidence("PERSON_CONF", 0.50, 0.35)
 PPE_CONF = confidence("PPE_CONF", 0.50, 0.35)
 NEGATIVE_CONF = confidence("NEGATIVE_CONF", 0.65, 0.65)
 MACHINE_CONF = confidence("MACHINE_CONF", 0.50, 0.35)
+
+
+PERSON_WEIGHTS = ROOT / "backend/weights/yolov8n.pt"
+PERSON_DIGEST = "f59b3d833e2ff32e194b5bb8e08d211dc7c5bdf144b90d2c8412c47ccfc83b36"

@@ -455,3 +455,25 @@ def test_normalized_video_resolution(shape, tmp_path):
     assert max(data["width"], data["height"]) == 1280
     assert data["width"] / data["height"] == pytest.approx(w / h, rel=0.002)
     assert not data["incidents"]
+
+
+def test_person_only_fallback_avoids_double_counting(monkeypatch):
+    detector = Detector()
+    detector.net = object()
+    detector.labels = {4: "helmet"}
+    detector.people = object()
+    calls = []
+    primary = [helmet]
+
+    def infer(net, labels, image, classes=None):
+        calls.append(net)
+        if net is detector.net:
+            return primary
+        assert classes == [0] and labels == {0: "person"}
+        return [person]
+
+    monkeypatch.setattr(detector, "_predict", infer)
+    assert detector.predict(frame) == [helmet, person]
+    primary.append(person)
+    assert detector.predict(frame) == [helmet, person]
+    assert calls == [detector.net, detector.people, detector.net]

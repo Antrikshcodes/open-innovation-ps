@@ -9,6 +9,8 @@ from app.config import (
     MACHINE_CONF,
     NEGATIVE_CONF,
     PERSON_CONF,
+    PERSON_DIGEST,
+    PERSON_WEIGHTS,
     PPE_CONF,
     WEIGHTS,
 )
@@ -35,6 +37,7 @@ class Detector:
     def __init__(self):
         self.lock = Lock()
         self.net = None
+        self.people = None
         self.device = DEVICE
         self.error = None
 
@@ -50,6 +53,7 @@ class Detector:
         )
         return {
             "state": state,
+            "person_fallback": self.people is not None,
             "device": self.device,
             "error": self.error,
             "thresholds": {
@@ -85,6 +89,15 @@ class Detector:
                 }
                 if not set(LABELS.values()) <= set(self.labels.values()):
                     raise ValueError("Checkpoint lacks the required PPE classes.")
+                if PERSON_WEIGHTS.is_file():
+                    if sha256(PERSON_WEIGHTS.read_bytes()).hexdigest() != PERSON_DIGEST:
+                        raise ValueError(
+                            "PPE checkpoint companion failed verification. Reinstall both weights."
+                        )
+                    companion = YOLO(str(PERSON_WEIGHTS), task="detect")
+                    if companion.names.get(0) != "person":
+                        raise ValueError("Checkpoint lacks the COCO person label.")
+                    self.people = companion
                 self.net = model
                 self.error = None
             except Exception as exc:
@@ -99,41 +112,43 @@ class Detector:
     def predict(self, frame):
         self.load()
         with self.lock:
-            try:
-                output = self.net.predict(
-                    frame,
-                    imgsz=640,
-                    conf=0.35,
-                    device=self.device,
-                    verbose=False,
-                    max_det=100,
-                )[0]
-            except RuntimeError:
-                if DEVICE != "auto" or self.device != "mps":
-                    raise
-                self.device = "cpu"
-                self.net.predictor = None
-                output = self.net.predict(
-                    frame,
-                    imgsz=640,
-                    conf=0.35,
-                    device="cpu",
-                    verbose=False,
-                    max_det=100,
-                )[0]
-            detections = []
-            for x, y, r, b, confidence, idx in (
-                output.boxes.data.detach().cpu().tolist()
+            hits = self._predict(self.net, self.labels, frame)
+            if self.people is not None and not any(
+                d.label == "person" and d.score >= PERSON_CONF for d in hits
             ):
-                label = self.labels.get(int(idx))
-                h, w = frame.shape[:2]
-                x, y, r, b = max(0, x), max(0, y), min(w, r), min(h, b)
-                if label and int(x) < int(r) and int(y) < int(b):
-                    detections.append(
-                        Detection(
-                            label,
-                            round(confidence, 4),
-                            (int(x), int(y), int(r), int(b)),
-                        )
-                    )
-            return detections
+                # One person source per frame. COCO never supplies equipment labels.
+                people = self._predict(self.people, {0: "person"}, frame, classes=[0])
+                hits = [d for d in hits if d.label != "person"] + people
+            return hits
+
+    def _predict(self, net, labels, frame, classes=None):
+        def infer():
+            return net.predict(
+                frame,
+                imgsz=640,
+                conf=0.35,
+                device=self.device,
+                classes=classes,
+                verbose=False,
+                max_det=100,
+            )[0]
+
+        try:
+            output = infer()
+        except RuntimeError:
+            if DEVICE != "auto" or self.device != "mps":
+                raise
+            self.device = "cpu"
+            for detector in (self.net, self.people):
+                if detector is not None:
+                    detector.to("cpu")
+                    detector.predictor = None
+            output = infer()
+        detections = []
+        h, w = frame.shape[:2]
+        for x, y, r, b, confidence, idx in output.boxes.data.detach().cpu().tolist():
+            label = labels.get(int(idx))
+            x, y, r, b = max(0, int(x)), max(0, int(y)), min(w, int(r)), min(h, int(b))
+            if label and x < r and y < b:
+                detections.append(Detection(label, round(confidence, 4), (x, y, r, b)))
+        return detections
