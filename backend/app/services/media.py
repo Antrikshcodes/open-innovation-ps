@@ -88,6 +88,10 @@ class Sessions:
     def start(self, source, camera="default", threshold=0.025):
         key = uuid4().hex
         with self.lock:
+            if len(self.active) >= 4:
+                raise ValueError("Stop a session before starting another (limit 4).")
+            if camera and not self.repo.valid_camera(camera):
+                raise ValueError("Camera no longer registered.")
             if camera and any(s["camera"] == camera for s in self.active.values()):
                 raise ValueError("This camera is already in use.")
             state = {
@@ -102,8 +106,17 @@ class Sessions:
             }
             self.repo.start_session(state)
             self.active[key] = state
-        self.repo.event(f"Monitoring started · {source}")
+
         return key
+
+    def remove_camera(self, key):
+        with self.lock:
+            if any(s["camera"] == key for s in self.active.values()) or any(
+                j["camera"] == key and j["state"] in ("queued", "running")
+                for j in self.jobs.values()
+            ):
+                raise ValueError("Stop monitoring before removing this camera.")
+            return self.repo.remove(key)
 
     def snapshot(self):
         with self.lock:
@@ -113,7 +126,6 @@ class Sessions:
         with self.lock:
             s = self.active.pop(key)
         self.repo.end_session(s)
-        self.repo.event(f"Monitoring stopped · {s['source']}")
 
     def update(self, key, result):
         with self.lock:

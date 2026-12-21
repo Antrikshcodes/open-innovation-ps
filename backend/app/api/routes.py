@@ -165,10 +165,11 @@ def router(repo, sessions):
 
     @api.delete("/api/cameras/{key}", status_code=204)
     def remove(key: str):
-        if any(s["camera"] == key for s in sessions.snapshot()):
-            raise HTTPException(409, "Stop monitoring before removing this camera.")
-        if not repo.remove(key):
-            raise HTTPException(404, "Camera not found.")
+        try:
+            if not sessions.remove_camera(key):
+                raise HTTPException(404, "Camera not found.")
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
 
     @api.post("/api/video/analyze", status_code=202)
     async def upload(
@@ -257,7 +258,12 @@ def router(repo, sessions):
             )
             await ws.send_json({"ready": True, "session": key})
             while True:
-                raw = await asyncio.wait_for(ws.receive_bytes(), timeout=30)
+                message = await asyncio.wait_for(ws.receive(), timeout=30)
+                if message["type"] == "websocket.disconnect":
+                    return
+                raw = message.get("bytes")
+                if not raw:
+                    raise ValueError("Send a binary JPEG frame.")
                 frame = await run_in_threadpool(decode_frame, raw)
                 result = await run_in_threadpool(pipeline.process, frame)
                 sessions.update(key, result)
@@ -279,6 +285,9 @@ def router(repo, sessions):
                 pass
         finally:
             if key:
-                await run_in_threadpool(sessions.stop, key)
+                from anyio import CancelScope
+
+                with CancelScope(shield=True):
+                    await run_in_threadpool(sessions.stop, key)
 
     return api

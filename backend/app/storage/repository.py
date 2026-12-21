@@ -325,11 +325,21 @@ class Repository(Zones):
                 (s["id"], s["source"], s["camera"], s["started"]),
             )
 
+            db.execute(
+                "INSERT INTO events (timestamp,message) VALUES (?,?)",
+                (s["started"], f"Monitoring started · {s['source']}"),
+            )
+
     def end_session(self, s):
         with self.connection() as db:
             db.execute(
                 "UPDATE sessions SET ended=?,workers=?,incidents=? WHERE id=?",
                 (now(), s["workers"], s["count"], s["id"]),
+            )
+
+            db.execute(
+                "INSERT INTO events (timestamp,message) VALUES (?,?)",
+                (now(), f"Monitoring stopped · {s['source']}"),
             )
 
     def sessions(self):

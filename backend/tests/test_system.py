@@ -398,3 +398,20 @@ def test_confidence_policy(monkeypatch):
         assert not t.update([person, missing])[0]["alerts"]
     monkeypatch.setattr("app.detection.tracking.PERSON_CONF", 0.95)
     assert not t.update([person])
+
+
+def test_two_streams_disconnect_restart_and_protocol(client):
+    saved = client.post("/api/cameras", json=camera).json()
+    with client.websocket_connect("/ws/monitor") as first:
+        first_id = first.receive_json()["session"]
+        with client.websocket_connect("/ws/monitor") as duplicate:
+            assert "already in use" in duplicate.receive_json()["error"]
+        with client.websocket_connect("/ws/monitor?camera=" + saved["id"]) as second:
+            assert second.receive_json()["ready"]
+            assert len(client.get("/api/sessions").json()["active"]) == 2
+            second.send_text("hello")
+            assert "binary" in second.receive_json()["error"]
+    assert not client.get("/api/sessions").json()["active"]
+    with client.websocket_connect("/ws/monitor") as fresh:
+        assert fresh.receive_json()["session"] != first_id
+    assert all(s["ended"] for s in client.get("/api/sessions").json()["history"])
