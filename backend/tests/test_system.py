@@ -174,6 +174,14 @@ def test_upload(client, tmp_path, monkeypatch):
         and report["progress"] == 100
         and report["samples"] == 4
     )
+    assert report["summary"] == {
+        "workers": 4,
+        "helmets": 0,
+        "vests": 4,
+        "compliant": 0,
+        "violation": 2,
+        "uncertain": 2,
+    }
     assert decode_frame(base64.b64decode(report["latest"]["preview"])).any()
     summary = client.get("/api/dashboard/stats").json()
     assert summary["compliance"] == 0 and summary["uncertain"] == 2

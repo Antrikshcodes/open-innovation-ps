@@ -164,6 +164,14 @@ class Sessions:
                 "threshold": threshold,
                 "progress": 0,
                 "samples": 0,
+                "summary": {
+                    "workers": 0,
+                    "helmets": 0,
+                    "vests": 0,
+                    "uncertain": 0,
+                    "compliant": 0,
+                    "violation": 0,
+                },
                 "latest": None,
                 "error": None,
                 "cancel": False,
@@ -215,7 +223,20 @@ class Sessions:
                     return
                 latest = pipeline.process(frame, offset)
                 self.update(session, latest)
-                job.update(latest=latest, progress=progress, samples=job["samples"] + 1)
+                summary = job["summary"].copy()
+                for worker in latest["workers"]:
+                    summary["workers"] += 1
+                    summary[worker["state"]] += 1
+                    summary["helmets"] += int(
+                        worker["helmet"]["label"] == "Helmet detected"
+                    )
+                    summary["vests"] += int(worker["vest"]["label"] == "Vest detected")
+                job.update(
+                    latest=latest,
+                    progress=progress,
+                    samples=job["samples"] + 1,
+                    summary=summary,
+                )
             if job["cancel"]:
                 job["state"] = "cancelled"
             else:
