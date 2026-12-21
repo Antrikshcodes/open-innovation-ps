@@ -39,6 +39,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
     visible ? "/api/cameras" : null,
     5000,
   );
+  const [scanning, setScanning] = useState(false);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [choice, setChoice] = useState({ route: "", value: "" });
   const [phase, phaseSet] = useState("Idle"),
@@ -85,6 +86,8 @@ export default function Monitor({ visible }: { visible: boolean }) {
     fail(reason);
   }
   async function scan() {
+    if (scanning || busy) return;
+    setScanning(true);
     fail("");
     try {
       const found = await discover();
@@ -92,20 +95,39 @@ export default function Monitor({ visible }: { visible: boolean }) {
       if (!found.length) fail("No video inputs found.");
     } catch (e) {
       fail(cameraError(e));
+    } finally {
+      setScanning(false);
+    }
+  }
+  const cancelling = useRef(false);
+  async function cancelVideo(id: string, signal: AbortSignal) {
+    try {
+      await api("/api/video/" + id, { method: "DELETE", signal });
+    } catch (e) {
+      if (!signal.aborted) {
+        cancelling.current = false;
+        fail("Cancellation unconfirmed. " + message(e));
+      }
     }
   }
   function stop() {
-    const key = job.current;
-    finish("Stopped");
-    if (key)
-      api("/api/video/" + key, { method: "DELETE" }).catch((e) =>
-        fail(message(e)),
-      );
+    if (running === "camera") {
+      finish("Stopped");
+      return;
+    }
+    // The server may have accepted the upload even before we have a job ID.
+    // Keep the request alive, then cancel that exact job and poll to completion.
+    const signal = active.current?.signal;
+    if (!signal || cancelling.current) return;
+    cancelling.current = true;
+    phaseSet("Cancelling");
+    if (job.current) void cancelVideo(job.current, signal);
   }
   function begin(kind: "camera" | "upload") {
     release();
     const controller = new AbortController();
     active.current = controller;
+    cancelling.current = false;
     job.current = "";
     setResult(null);
     summarize(null);
@@ -115,13 +137,22 @@ export default function Monitor({ visible }: { visible: boolean }) {
     return controller.signal;
   }
   async function start() {
+    if (scanning || active.current) return;
     const signal = begin("camera");
     phaseSet("Connecting");
     const saved = cameras?.find((c) => c.id === selected);
     const device =
       saved?.device_id ??
       (selected.startsWith("device:") ? selected.slice(7) : undefined);
+    setTraining(false);
     setName(saved?.name || "Browser webcam");
+    watchdog.current = window.setTimeout(() => {
+      if (!signal.aborted)
+        finish(
+          "Stopped",
+          "Camera startup timed out. Check permission or use Video upload.",
+        );
+    }, 45000);
     try {
       if (selected !== "default" && !device)
         throw Error("Choose an available camera before starting.");
@@ -177,6 +208,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
       let last = 0;
       const capture = () => {
         if (signal.aborted || ws.readyState !== WebSocket.OPEN) return;
+        watch();
         last = performance.now();
         ctx.drawImage(player, 0, 0, canvas.width, canvas.height);
         canvas.toBlob(
@@ -203,7 +235,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
           finish("Failed", data.error);
           return;
         }
-        phaseSet("Live");
+        phaseSet(data.ready ? "Starting" : "Live");
         if (!data.ready) setResult(data);
         timer.current = window.setTimeout(
           capture,
@@ -242,7 +274,9 @@ export default function Monitor({ visible }: { visible: boolean }) {
     let errors = 0,
       samples = 0;
     job.current = id;
-    phaseSet("Analyzing");
+    if (cancelling.current) await cancelVideo(id, signal);
+    if (signal.aborted) return;
+    phaseSet(cancelling.current ? "Cancelling" : "Analyzing");
     async function poll() {
       try {
         const data = await api<Job>("/api/video/" + id + "?after=" + samples, {
@@ -250,7 +284,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
         });
         if (signal.aborted) return;
         errors = 0;
-        phaseSet("Analyzing");
+        phaseSet(cancelling.current ? "Cancelling" : "Analyzing");
         samples = data.samples;
         setProgress(data.progress);
         summarize(data.summary);
@@ -673,9 +707,13 @@ export default function Monitor({ visible }: { visible: boolean }) {
                         ))}
                     </select>
                   </label>
-                  <Button disabled={busy} onClick={scan} variant="outline">
+                  <Button
+                    disabled={busy || scanning}
+                    onClick={scan}
+                    variant="outline"
+                  >
                     <RefreshCw />
-                    Scan for cameras
+                    {scanning ? "Scanning…" : "Scan for cameras"}
                   </Button>
                 </>
               )}
@@ -709,13 +747,22 @@ export default function Monitor({ visible }: { visible: boolean }) {
                 Edit restricted zones →
               </Link>
               {busy ? (
-                <Button variant="destructive" onClick={stop}>
+                <Button
+                  variant="destructive"
+                  disabled={phase === "Cancelling"}
+                  onClick={stop}
+                >
                   <Square size={14} />
-                  {uploadMode ? "Cancel analysis" : "Stop monitoring"}
+                  {phase === "Cancelling"
+                    ? "Cancelling…"
+                    : uploadMode
+                      ? "Cancel analysis"
+                      : "Stop monitoring"}
                 </Button>
               ) : (
                 <Button
                   disabled={
+                    scanning ||
                     !!missing ||
                     !health ||
                     (uploadMode && (sampleMode ? !health?.sample_ready : !file))
