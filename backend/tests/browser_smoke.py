@@ -94,6 +94,8 @@ def check():
         page.get_by_label("Choose a video").set_input_files(reel)
         page.get_by_role("button", name="Analyze video").click()
         expect(page.locator(".badge.complete")).to_be_visible(timeout=90000)
+        expect(page.get_by_text("Worker samples",exact=True)).to_be_visible()
+        expect(page.locator(".observations")).to_contain_text("Vest detected")
         records = httpx.get(
             API + "/api/incidents", params={"zone_id": zone.json()["id"]}
         ).json()
@@ -107,7 +109,7 @@ def check():
         page.goto(BASE + "/incidents")
         page.get_by_label("Search incidents").fill(item["id"])
         page.get_by_label("type", exact=True).select_option("Restricted zone entry")
-        expect(page.get_by_text("1 records", exact=True)).to_be_visible()
+        expect(page.get_by_text("1 record", exact=True)).to_be_visible()
         page.get_by_role("button", name="Restricted zone entry").first.click()
         expect(page.get_by_alt_text("Annotated incident evidence")).to_be_visible()
         page.get_by_role("button", name="Mark reviewed").click()

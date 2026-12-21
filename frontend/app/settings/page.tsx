@@ -83,6 +83,11 @@ export default function Settings() {
           </a>
         </section>
         <section className="panel padded controls">
+          {health?.demo && (
+            <small role="status">
+              Isolated demo · OpenCV CPU · Local questions only
+            </small>
+          )}
           <h2>
             <Cpu size={19} />
             PPE detector
@@ -187,9 +192,10 @@ export default function Settings() {
                 sign-in.
               </p>
               <small>
-                To enable cloud storage, apply both migrations, add the Supabase
-                URL, publishable key, server database URL and operator ID in the
-                root .env file, then set SITEGUARD_STORAGE=supabase and restart.
+                To enable cloud storage, apply all three migrations, add the
+                Supabase URL, publishable key, server database URL and operator
+                ID in the root .env file, then set SITEGUARD_STORAGE=supabase
+                and restart.
               </small>
             </>
           )}
@@ -217,8 +223,9 @@ export default function Settings() {
             python -m uvicorn app.main:app --host 127.0.0.1
           </code>
           <small>
-            Set SITEGUARD_DEVICE, SITEGUARD_UPLOAD_MB and SITEGUARD_SAMPLE_FPS
-            in the root .env file. Restart FastAPI after changing them.
+            Set SITEGUARD_ENGINE, SITEGUARD_DEVICE, SITEGUARD_UPLOAD_MB and
+            SITEGUARD_SAMPLE_FPS in the root .env file. Restart FastAPI after
+            changing them.
           </small>
         </section>
       </div>

@@ -64,7 +64,7 @@ function Register() {
     <>
       <Heading
         title="Incidents"
-        subtitle="Investigate PPE alerts and review supporting evidence."
+        subtitle="Review PPE, zone and proximity alerts with their evidence."
       />
       {notice && (
         <div role="status" className="notice row">
@@ -235,7 +235,9 @@ function Register() {
               />
             )}
             <div className="row pagination">
-              <small>{data.total} records</small>
+              <small>
+                {data.total} {data.total === 1 ? "record" : "records"}
+              </small>
               <div className="actions">
                 <Button
                   size="sm"
