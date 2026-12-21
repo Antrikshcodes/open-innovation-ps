@@ -54,6 +54,7 @@ jobs:
       - name: Exercise local services with virtual media
         env:
           SITEGUARD_SMOKE: "1"
+          SITEGUARD_SCREENSHOTS: screenshots
         run: |
           python -m playwright install --with-deps chromium
           (cd backend && python -m uvicorn app.main:app --host 127.0.0.1) &
@@ -61,3 +62,10 @@ jobs:
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/health
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000 -o /dev/null
           python backend/tests/browser_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: console-previews
+          path: screenshots/*.png
+          retention-days: 10
+          if-no-files-found: ignore

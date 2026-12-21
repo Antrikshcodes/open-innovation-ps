@@ -29,6 +29,10 @@ def check():
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(BASE)
         expect(page.get_by_text("No incidents recorded")).to_be_visible()
+        screenshots = Path(folder) / "screens"
+        if os.getenv("SITEGUARD_SCREENSHOTS"):
+            screenshots = Path(os.environ["SITEGUARD_SCREENSHOTS"])
+        screenshots.mkdir(parents=True, exist_ok=True)
         for width in [1440, 1024, 390]:
             page.set_viewport_size({"width": width, "height": 920})
             # Wait for loaded fonts and ResizeObserver-driven chart sizing.
@@ -43,6 +47,15 @@ def check():
                 .map(n=>[n.tagName,n.getAttribute('class'),n.getBoundingClientRect().right]).slice(0,20)""")
                 )
             assert page.evaluate(fit), width
+            page.screenshot(
+                path=screenshots / f"overview-{width}.png",
+                animations="disabled",
+                full_page=True,
+            )
+        page.get_by_role("button", name="Toggle menu").click()
+        expect(page.get_by_role("navigation")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(page.get_by_role("navigation")).to_be_hidden()
         page.get_by_role("link", name="Add camera").click()
         page.get_by_label("Camera name").fill("Test input")
         page.get_by_label("Site location").fill("Isolated test")
@@ -65,20 +78,38 @@ def check():
         page.get_by_label("Choose a video").set_input_files(path)
         page.get_by_role("button", name="Analyze video").click()
         expect(page.locator(".badge.complete")).to_be_visible(timeout=60000)
-        response = httpx.post(
-            API + "/api/incidents",
+        # The entire view is a restricted region only in this disposable test.
+        zone = httpx.post(
+            API + "/api/zones",
             json={
-                "type": "Vest not detected",
-                "confidence": 0.82,
-                "severity": "Medium",
-                "source": "QA input",
-                "description": "Test record",
+                "name": "Isolation test",
+                "camera_id": "upload",
+                "points": [[0, 0], [1, 0], [1, 1], [0, 1]],
             },
         )
-        response.raise_for_status()
+        zone.raise_for_status()
+        reel = (
+            Path(__file__).resolve().parents[1] / "data/samples/synthetic-ppe-test.avi"
+        )
+        page.get_by_label("Choose a video").set_input_files(reel)
+        page.get_by_role("button", name="Analyze video").click()
+        expect(page.locator(".badge.complete")).to_be_visible(timeout=90000)
+        records = httpx.get(
+            API + "/api/incidents", params={"zone_id": zone.json()["id"]}
+        ).json()
+        assert records["total"] > 0
+        item = records["items"][0]
+        assert item["worker_id"] and item["evidence"] and item["session_id"]
+        assert httpx.get(API + item["evidence"]).content.startswith(
+            bytes.fromhex("ffd8")
+        )
+        httpx.delete(API + "/api/zones/" + zone.json()["id"]).raise_for_status()
         page.goto(BASE + "/incidents")
-        page.get_by_label("Search incidents").fill("QA input")
-        page.get_by_role("button", name="Vest not detected").first.click()
+        page.get_by_label("Search incidents").fill(item["id"])
+        page.get_by_label("type", exact=True).select_option("Restricted zone entry")
+        expect(page.get_by_text("1 records", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Restricted zone entry").first.click()
+        expect(page.get_by_alt_text("Annotated incident evidence")).to_be_visible()
         page.get_by_role("button", name="Mark reviewed").click()
         expect(page.locator(".badge.reviewed").first).to_be_visible()
         page.goto(BASE + "/analytics")
@@ -86,6 +117,9 @@ def check():
         expect(page.get_by_text("Incident trends")).to_be_visible()
         page.goto(BASE + "/settings")
         expect(page.get_by_text("Online", exact=True)).to_be_visible()
+        page.get_by_label("Dashboard refresh").select_option("10000")
+        page.reload()
+        expect(page.get_by_label("Dashboard refresh")).to_have_value("10000")
         page.goto(BASE + "/zones")
         page.get_by_label("Zone name").fill("QA perimeter")
         drawing = page.locator(".drawing")
@@ -102,6 +136,9 @@ def check():
         page.get_by_label("Zone name").fill("QA gate")
         page.get_by_role("button", name="Update zone").click()
         expect(page.get_by_text("QA gate", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Delete QA gate").click()
+        page.get_by_role("button", name="Confirm deletion").click()
+        expect(page.get_by_text("No boundaries saved")).to_be_visible()
         page.goto(BASE + "/reports")
         for fmt in ("CSV", "PDF"):
             with page.expect_download() as saved:
@@ -110,13 +147,17 @@ def check():
             assert saved.value.path().stat().st_size > 100
         page.goto(BASE + "/assistant")
         page.get_by_role("button", name="Summarize today’s incidents").click()
-        expect(page.locator(".reply")).to_contain_text("QA input")
-        page.locator(".reply a").filter(has_text="QA input").first.click()
+        expect(page.locator(".reply")).to_contain_text("synthetic-ppe-test.avi")
+        page.locator(".reply a").filter(has_text="synthetic-ppe-test.avi").first.click()
         dialog = page.get_by_role("dialog")
         dialog.get_by_label("Review notes").fill("Checked the camera")
         dialog.get_by_label("Resolution").fill("Confirmed with supervisor")
         dialog.get_by_role("button", name="Resolve", exact=True).click()
         expect(page.locator(".badge.resolved").first).to_be_visible()
+        page.goto(BASE + "/cameras")
+        page.get_by_role("button", name="Remove Test input").click()
+        page.get_by_role("button", name="Remove camera").click()
+        expect(page.get_by_text("No cameras registered")).to_be_visible()
         browser.close()
         assert not errors, errors
 
