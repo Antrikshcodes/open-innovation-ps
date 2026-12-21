@@ -25,6 +25,7 @@ import { Button } from "./ui/button";
 import { PanelTitle, Heading, Empty, ErrorBox, Badge } from "./common";
 import { Sessions } from "./live";
 import { Blueprint } from "./blueprint";
+import { Breakdown } from "./breakdown";
 import { Charts, Range } from "./charts";
 
 function Tile({
@@ -277,6 +278,7 @@ export default function Overview({
             </div>
           )}
           <Charts s={s} full={analytics} />
+          {analytics && <Breakdown days={days} />}
           {analytics ? (
             <section className="panel padded">
               <h2>How to read these numbers</h2>

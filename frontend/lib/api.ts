@@ -225,3 +225,25 @@ export type Zone = {
   points: Point[];
   reference: string;
 };
+type Bucket = {
+  day: string;
+  total: number;
+  helmets: number;
+  vests: number;
+  zones: number;
+  proximity: number;
+};
+export type Analytics = {
+  start: string;
+  end: string;
+  total: number;
+  reviewed: number;
+  dismissed: number;
+  categories: Record<string, number>;
+  severity: Record<string, number>;
+  status: Record<string, number>;
+  cameras: Record<string, number>;
+  zones: Record<string, number>;
+  daily: Bucket[];
+  weekly: Bucket[];
+};

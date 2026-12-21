@@ -13,7 +13,7 @@ import {
 } from "recharts";
 import { PanelTitle } from "./common";
 import type { Stats } from "@/lib/api";
-const colors = ["#ff8a32", "#52667c"];
+const colors = ["#ff8a32", "#52667c", "#139778", "#bf5150"];
 export function Range({
   days,
   set,
@@ -114,9 +114,14 @@ function Trend({
   );
 }
 function Distribution({ s }: { s: Stats }) {
-  const items = ["Helmet", "Vest"].map((name, i) => ({
-    name: name + " not detected",
-    value: s.distribution[name + " not detected"] || 0,
+  const items = [
+    "Helmet not detected",
+    "Vest not detected",
+    "Restricted zone entry",
+    "Potential proximity risk",
+  ].map((name, i) => ({
+    name,
+    value: s.distribution[name] || 0,
     fill: colors[i],
   }));
   const total = items.reduce((n, d) => n + d.value, 0);

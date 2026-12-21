@@ -1393,3 +1393,30 @@ textarea {
   background: #e6f7ee;
   color: #156343;
 }
+.plot.wide-chart {
+  height: 310px;
+  font-size: 12px;
+}
+.ranks {
+  display: grid;
+  gap: 17px;
+  padding: 8px var(--space) var(--space);
+  max-height: 340px;
+  overflow: auto;
+  font-size: 13px;
+}
+.ranks span {
+  overflow-wrap: anywhere;
+}
+.rank-track {
+  height: 6px;
+  background: #f1f2f3;
+  border-radius: 8px;
+  margin-top: 6px;
+}
+.rank-track > div {
+  height: 100%;
+  border-radius: inherit;
+  background: #ff8a32;
+  transition: width 0.3s;
+}
