@@ -2,9 +2,9 @@
 
 The default base URL is `http://127.0.0.1:8000`. FastAPI serves the interactive specification at [/docs](http://127.0.0.1:8000/docs) and JSON at [/openapi.json](http://127.0.0.1:8000/openapi.json). Run a single worker. The API assumes a trusted local operator. Local storage mode has no authentication or tenant isolation.
 
-## Phase 2 extensions
+## Workspace endpoints
 
-Use `GET /api/auth/status` to discover storage and login state. Cloud mode uses `POST /api/auth/login` with email and password and `POST /api/auth/logout`. The cookie is automatically sent with credentialed browser requests. See [configuration](CLOUD.md). Omit provider credentials to use local mode.
+Use `GET /api/auth/status` to discover storage and login state. Cloud mode uses `POST /api/auth/login` with email and password and `POST /api/auth/logout`. The cookie is automatically sent with credentialed browser requests. See [configuration](CLOUD.md). Set `SITEGUARD_STORAGE=local` to use local mode. Cloud mode fails startup if configuration is incomplete.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -43,20 +43,25 @@ A monitor result includes session_id, camera_id, machinery and zones. Worker obs
 
 | Method | Path | Behavior |
 | --- | --- | --- |
-| GET | /health | API status, model state, device, upload limit, sample rate |
+| GET | /health | API status, demo flag, model state, engine, device, thresholds, person fallback, upload limit and sample rate |
 | POST | /api/model/load | Check digest and classes, load once, or return 503 with setup details |
-| GET | /api/dashboard/stats?days=7 | Active workers and sessions, lifetime totals, cameras, recent incidents, events, daily samples and distribution. Accepts 1–90 UTC days |
+| GET | /api/dashboard/stats?days=7 | Active workers and sessions, lifetime totals, cameras, recent incidents, events, daily samples and distribution. Accepts 1–90 UTC days. Optional end=YYYY-MM-DD applies to trend, distribution and compliance. Active and lifetime fields stay current |
 | GET | /api/incidents | Returns items and total. Optional q, type, severity, status, limit (1–100) and offset |
 | GET | /api/incidents/{id} | One report with source, timestamp, type, severity, confidence, description, optional bbox, media offset and evidence URL |
 | POST | /api/incidents | Manually log a report, returning 201. IDs, UTC timestamps and review status are server controlled |
-| PATCH | /api/incidents/{id} | JSON status of Open, Reviewed or Dismissed |
+| PATCH | /api/incidents/{id} | JSON status of Open, Acknowledged, Reviewed, Resolved or Dismissed |
 | GET | /api/incidents/{id}/evidence | Annotated JPEG, or 404 if no evidence exists |
 | GET | /api/cameras | Saved browser devices and active monitoring status |
 | POST | /api/cameras | JSON name, location and device_id from browser enumeration. Duplicate name or device returns 409 |
 | DELETE | /api/cameras/{id} | Remove an idle profile. Returns 204, or 409 if monitoring |
 | POST | /api/video/analyze | Multipart field file, Content-Length required. Returns 202 with job id. One upload job at a time |
-| GET | /api/video/{id} | Poll for state, progress (null if duration unavailable), samples, latest frame result and error |
+| GET | /api/video/current | Active upload identity, source, profile, threshold and progress, or null. Use to reconnect after a reload |
+| GET | /api/video/{id} | State, progress (null if duration unavailable), samples, summary, latest frame and error. Supply after=N with the last sample count to omit an unchanged preview |
 | DELETE | /api/video/{id} | Request cancellation before the next sampled frame. Existing reports are retained |
+
+Upload summary fields are workers, helmets, vests, compliant, uncertain and violation. Workers are observations. Positive gear counts use attributed detections from each sample. The last three fields describe the more conservative temporal PPE decision and sum to workers. Counters include samples skipped by polling. DELETE is cooperative and cannot cancel an already running model call.
+
+POST, PUT and PATCH expect Content-Length without chunked encoding. The JSON body budget is 64 KiB. Multipart video has a separate configured limit plus 64 KiB for the envelope. Choose a readable container up to 30 minutes, 4K and 240 fps. Use only trusted footage. The default limit is 200 MiB. Input errors can return 411, 413, 415 or 422. Untrusted browser origins receive 403. Supabase requires operator authentication.
 
 Manual incident body example for a test database only
 
@@ -75,7 +80,7 @@ The alternative type is `Vest not detected`. Confidence is 0–1, severity is Hi
 
 ## Streaming
 
-Connect to `ws://127.0.0.1:8000/ws/monitor`. Optionally append `?camera=<saved-id>` after selecting that browser device. Wait for JSON containing ready and session. Send one binary JPEG up to 2 MB and 1920 pixels per side, then wait for a JSON response before sending another. A 30 second idle timeout closes the session. Close the socket and stop browser tracks to stop monitoring.
+Connect to `ws://127.0.0.1:8000/ws/monitor`. Optionally append `?camera=<saved-id>` after selecting that browser device. Wait for JSON containing ready and session. Send one binary JPEG up to 2 MB and 1920 pixels per side, then wait for a JSON response before sending another. A 30 second idle timeout closes the session. The client stops capture if no response arrives for 45 seconds. One stream per profile and four active sessions per worker are permitted, including video analysis. Close the socket and stop browser tracks to stop monitoring.
 
 Both WebSocket responses and a job's latest field contain the following.
 
