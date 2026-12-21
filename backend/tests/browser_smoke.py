@@ -38,7 +38,12 @@ def check():
                 print("Browser error", msg.text[:250]) if msg.type == "error" else None
             ),
         )
+        dashboard = "**/api/dashboard/stats*"
+        page.route(dashboard, lambda route: route.abort())
         page.goto(BASE)
+        expect(page.get_by_text("Waiting for the API")).to_be_visible()
+        page.unroute(dashboard)
+        page.get_by_role("button", name="Retry").click()
         expect(page.get_by_text("No incidents recorded")).to_be_visible()
         screenshots = Path(folder) / "screens"
         if os.getenv("SITEGUARD_SCREENSHOTS"):
@@ -75,10 +80,32 @@ def check():
         page.get_by_role("button", name="Save camera").click()
         expect(page.get_by_text("Test input", exact=True)).to_be_visible()
         page.get_by_role("link", name="Monitor", exact=True).click()
-        page.get_by_role("button", name="Start monitoring").click()
+        start = page.get_by_role("button", name="Start monitoring")
+        for code, message in [
+            ("NotAllowedError", "Camera access denied"),
+            ("NotFoundError", "Camera unavailable"),
+        ]:
+            page.evaluate("""code => {
+              navigator.mediaDevices.getUserMedia = async () => {
+                throw new DOMException("test", code);
+              };
+            }""", code)
+            start.click()
+            expect(page.get_by_role("alert")).to_contain_text(message)
+            expect(page.get_by_role("link", name="Use synthetic reel")).to_be_visible()
+            assert httpx.get(API + "/api/sessions").json()["active"] == []
+        page.evaluate("delete navigator.mediaDevices.getUserMedia")
+        start.click()
         expect(page.locator(".screen img")).to_be_visible(timeout=90000)
+        page.evaluate("window.testTrack = document.querySelector('video').srcObject.getVideoTracks()[0]")
         page.get_by_role("button", name="Stop monitoring").click()
+        assert page.evaluate("window.testTrack.readyState") == "ended"
         page.get_by_role("link", name="Video upload").click()
+        page.get_by_label("Choose a video").set_input_files({
+            "name": "mismatch.mp4", "mimeType": "video/mp4", "buffer": b"not a container"
+        })
+        page.get_by_role("button", name="Analyze video").click()
+        expect(page.get_by_role("alert")).to_contain_text("Video header")
         path = Path(folder) / "sample.avi"
         writer = cv2.VideoWriter(
             str(path), cv2.VideoWriter_fourcc(*"MJPG"), 10, (320, 240)
@@ -182,6 +209,25 @@ def check():
         page.get_by_role("link", name="Try synthetic reel").click()
         page.get_by_role("button", name="Run sample analysis").click()
         expect(page.locator(".badge.complete")).to_be_visible(timeout=90000)
+        shortcuts = page.get_by_role("group", name="Flagged video moments")
+        expect(shortcuts).to_be_visible()
+        assert page.evaluate(fit), "Mobile monitor overflows"
+        worker = page.get_by_role("button", name="Focus worker").first
+        expect(worker).to_be_visible()
+        worker.click()
+        expect(page.locator(".screen svg rect")).to_be_visible()
+        page.get_by_role("button", name="Clear worker focus").click()
+        expect(page.locator(".screen svg rect")).to_have_count(0)
+        page.set_viewport_size({"width": 1440, "height": 920})
+        page.screenshot(path=screenshots / "monitor.png", full_page=True,
+                        mask=[page.locator(".screen")], mask_color="#15191E")
+        page.set_viewport_size({"width": 390, "height": 920})
+        shortcut = shortcuts.get_by_role("link").last
+        target = shortcut.get_attribute("aria-label").split()[1]
+        shortcut.click()
+        expect(page.locator(".time-track strong")).to_have_text(target)
+        page.go_back()
+        expect(page.locator(".badge.complete")).to_be_visible()
         page.locator("a").filter(has_text="Open risk timeline").click()
         image = page.locator(".time-image img")
         expect(image).to_be_visible()
