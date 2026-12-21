@@ -183,3 +183,62 @@ tr:hover td{background:#fff9f4}
 .register .empty{min-height:300px}
 .pagination{border-top:1px solid var(--line)}
 @keyframes fade{from{opacity:0}to{opacity:1}}
+@media(max-width:1220px){
+:root{--gap:16px;--space:18px;--pad:24px;--bar:208px}
+.tile{padding:15px}
+.tile h3{font-size:12px}
+.distribution{gap:5px;padding:4px 18px 16px}
+.scene{padding:22px}
+.scene .blueprint{right:-9%;max-width:82%}
+.scene-content{max-width:62%}
+.scene-content p{text-shadow:0 1px 4px #10151a}
+}
+@media(max-width:960px){
+:root{--bar:0px}
+aside{display:none;width:230px}
+.open aside{display:flex}
+.mobile-backdrop{display:block;z-index:9}
+.mobile{display:inline-flex}
+.desktop{display:none}
+.heading .actions{gap:7px}
+.monitor-grid{grid-template-columns:1fr}
+.monitor-grid>.stack:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));order:-1;align-items:start}
+}
+@media(max-width:780px){
+:root{--pad:16px;--gap:14px}
+.split,.settings-grid{grid-template-columns:minmax(0,1fr)}
+.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+main{padding-top:24px}
+header{height:55px}
+.calendar,.crumb{display:none}
+.heading{margin-bottom:18px;gap:13px}
+.heading .btn{font-size:12px;padding:0 12px}
+.distribution{gap:22px}
+.legend{max-width:245px}
+.scene{min-height:224px}
+}
+@media(max-width:560px){
+:root{--gap:12px;--space:16px}
+.tile{padding:13px 12px}
+.tile .row{align-items:flex-start;flex-direction:column-reverse;gap:8px}
+.tile-icon{width:30px;height:30px;border-radius:8px}
+.tile-icon svg{width:16px}
+.tile>strong{font-size:27px}
+.tile small{font-size:11px}
+.scene{padding:20px}
+.scene-content{max-width:74%}
+.scene-content p{font-size:12px}
+.scene .blueprint{max-width:none;right:-47%;opacity:.6;mask-image:linear-gradient(to right,transparent 20%,black 64%)}
+.heading .actions{width:100%}
+.heading .actions .btn{flex:1;padding:0 7px}
+.monitor-grid>.stack:last-child{display:contents}
+.monitor-grid>.stack:last-child>section:first-child{order:-1}
+.filters>*{flex:1}
+.filters .search{flex:1 1 100%}
+.filters,.pagination{padding:14px}
+.panel-title{padding-top:16px}
+.modal{padding:18px}
+.panel-title .segmented{margin-right:auto}
+.distribution{gap:9px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
