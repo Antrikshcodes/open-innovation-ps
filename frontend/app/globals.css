@@ -1681,3 +1681,227 @@ label:focus-within:has(input[type="file"]) {
   border-bottom: 1px solid #dadddf;
   padding-bottom: 8px;
 }
+
+.time-select {
+  width: min(375px, 75vw);
+  text-overflow: ellipsis;
+}
+.time-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr));
+  padding: 20px 0;
+  align-items: center;
+}
+.time-summary > div {
+  padding: 0 20px;
+}
+.time-summary > div + div {
+  border-left: 1px solid var(--line);
+}
+.time-summary strong {
+  display: block;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+}
+.time-summary > div:first-child strong {
+  font-size: 15px;
+}
+.time-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(295px, 31%);
+  gap: var(--gap);
+  align-items: start;
+}
+.time-evidence,
+.time-list {
+  overflow: hidden;
+  min-width: 0;
+}
+.time-image,
+.time-toolbar,
+.time-track {
+  background: var(--ink);
+  color: white;
+}
+.time-toolbar {
+  padding: 5px 18px;
+  font-size: 13px;
+  font-weight: 560;
+}
+.time-toolbar svg {
+  color: #ff9f56;
+}
+.time-toolbar button:hover {
+  background: #343a41;
+}
+.time-image {
+  aspect-ratio: 16/9;
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: #090c10;
+}
+.time-image a,
+.time-image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.time-image span {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  background: #15191ed9;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.time-track {
+  padding: 14px 20px;
+  font-size: 12px;
+  color: #cdd4dc;
+  font-variant-numeric: tabular-nums;
+}
+.time-track strong {
+  color: var(--orange);
+  font-size: 15px;
+}
+.time-marks {
+  display: flex;
+  overflow: auto;
+  position: relative;
+  scrollbar-width: thin;
+  scrollbar-color: #57626c #15191e;
+}
+.time-marks button {
+  display: grid;
+  justify-items: center;
+  min-width: 59px;
+  flex: 1;
+  padding: 3px 0;
+  gap: 4px;
+  position: relative;
+}
+.time-marks button:before {
+  content: "";
+  position: absolute;
+  top: 29px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #56606a;
+}
+.time-marks i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #adb6bf;
+  z-index: 1;
+  box-shadow: 0 0 0 3px #15191e;
+}
+.time-marks button span {
+  height: 18px;
+}
+.time-marks button[aria-pressed="true"] i {
+  background: var(--orange);
+  box-shadow: 0 0 0 4px #ff8a3244;
+}
+.time-marks small {
+  font-size: 11px;
+  color: #cad2d9;
+}
+.time-marks button[aria-pressed="true"] small,
+.time-marks button:hover small {
+  color: var(--orange);
+}
+.time-marks button:focus-visible,
+.time-events button:focus-visible {
+  outline-offset: -3px;
+}
+.time-facts {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: #4c5964;
+  font-size: 13px;
+}
+.time-reason {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.time-events {
+  max-height: 560px;
+  overflow: auto;
+  position: relative;
+  scrollbar-width: thin;
+}
+.time-events button {
+  display: grid;
+  text-align: left;
+  gap: 3px;
+  width: 100%;
+  padding: 13px 18px 14px 29px;
+  border-block-start: 1px solid var(--line);
+  position: relative;
+  overflow-wrap: anywhere;
+}
+.time-events button:before {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 22px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c99126;
+}
+.time-events button[data-severity="High"]:before {
+  background: #c8432c;
+}
+.time-events time {
+  font-size: 12px;
+  color: #53616d;
+  font-variant-numeric: tabular-nums;
+}
+.time-events button:hover {
+  background: #f5f4f0;
+}
+.time-events button[aria-current="true"] {
+  background: #fff4e9;
+  box-shadow: inset 3px 0 var(--orange);
+}
+@media (max-width: 1080px) {
+  .time-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .time-summary > div {
+    padding: 0 12px;
+  }
+  .time-events {
+    max-height: 350px;
+  }
+}
+@media (max-width: 660px) {
+  .time-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .time-summary > div:first-child {
+    grid-column: span 2;
+  }
+  .time-summary strong {
+    font-size: 20px;
+  }
+  .time-layout .padded {
+    padding: 16px;
+  }
+  .time-events {
+    max-height: 300px;
+  }
+}
