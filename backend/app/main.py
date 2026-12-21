@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -17,7 +18,7 @@ from app.storage.postgres import PostgresRepository
 from app.storage.repository import Repository
 
 
-def create_app(root=DATA, model=None):
+def create_app(root=DATA, model=None, *, demo=None):
     @asynccontextmanager
     async def lifespan(app):
         try:
@@ -27,7 +28,7 @@ def create_app(root=DATA, model=None):
                 repo.pool.close()
                 cloud.client.close()
 
-    app = FastAPI(title="SiteGuard AI", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="SiteGuard AI", version="0.4.0", lifespan=lifespan)
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request, exc):
@@ -36,12 +37,14 @@ def create_app(root=DATA, model=None):
             {"detail": [{"msg": e["msg"], "loc": e["loc"]} for e in exc.errors()]}, 422
         )
 
-    config = Settings.load() if root == DATA else None
+    config = Settings.load() if root == DATA and demo is None else None
     cloud = Supabase(config) if config else None
     repo = PostgresRepository(root, cloud) if cloud else Repository(root)
     app.include_router(auth_routes(cloud))
     sessions = Sessions(repo, model or Detector())
-    app.include_router(router(repo, sessions))
+    app.include_router(router(repo, sessions, demo=demo))
+    if demo is not None:
+        demo.attach(app, repo, sessions)
     app.include_router(zone_routes(repo))
     app.include_router(report_routes(repo))
 
@@ -82,4 +85,9 @@ def create_app(root=DATA, model=None):
     return app
 
 
-app = create_app()
+if os.getenv("SITEGUARD_DEMO") == "1":
+    from app.services.demo import Rehearsal
+
+    app = Rehearsal(create_app, Detector())
+else:
+    app = create_app()

@@ -32,7 +32,7 @@ def require(value):
     return value
 
 
-def router(repo, sessions):
+def router(repo, sessions, *, demo=None):
     api = APIRouter()
     model = sessions.model
 
@@ -40,9 +40,8 @@ def router(repo, sessions):
     def health():
         return {
             "status": "online",
-            "demo": os.getenv("SITEGUARD_DEMO") == "1"
-            and os.getenv("SITEGUARD_STORAGE", "local") == "local",
-            "assistant": bool(os.getenv("OPENAI_API_KEY")),
+            "demo": demo is not None,
+            "assistant": demo is None and bool(os.getenv("OPENAI_API_KEY")),
             "model": model.status(),
             "upload_mb": LIMIT // 1048576,
             "sample_fps": FPS,
@@ -54,6 +53,8 @@ def router(repo, sessions):
 
     @api.post("/api/assistant")
     def assistant(body: Question):
+        if demo is not None:
+            raise HTTPException(403, "Use local suggested questions during a demo.")
         return answer(repo, body)
 
     @api.post("/api/model/load")

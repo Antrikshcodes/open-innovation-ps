@@ -1,0 +1,40 @@
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+from app.services.demo import Rehearsal
+
+
+class Model:
+    def status(self):
+        return {"state": "ready"}
+
+    def load(self):
+        pass
+
+
+def test_demo_rotates_independent_stores_only_when_idle(tmp_path, monkeypatch):
+    normal = TestClient(create_app(tmp_path / "normal", Model()))
+    camera = dict(name="Normal", location="Site", device_id="dev")
+    normal.post("/api/cameras", json=camera).raise_for_status()
+    assert normal.post("/api/demo/reset").status_code == 404
+    monkeypatch.setenv("OPENAI_API_KEY", "unused")
+    monkeypatch.setenv("SITEGUARD_STORAGE", "supabase")
+    with TestClient(Rehearsal(create_app, Model(), tmp_path / "demos")) as c:
+        health = c.get("/health").json()
+        assert health["demo"] and not health["assistant"]
+        assert c.post("/api/assistant", json={"question": "test"}).status_code == 403
+        assert not c.get("/api/cameras").json()
+        c.post("/api/cameras", json=camera).raise_for_status()
+        with c.websocket_connect("/ws/monitor") as ws:
+            assert ws.receive_json()["ready"]
+            assert c.post("/api/demo/reset").status_code == 409
+        assert (
+            c.post(
+                "/api/demo/reset", headers={"origin": "https://invalid.example"}
+            ).status_code
+            == 403
+        )
+        c.post("/api/demo/reset").raise_for_status()
+        assert not c.get("/api/cameras").json()
+    assert len(list((tmp_path / "demos").glob("*/siteguard.sqlite"))) == 2
+    assert normal.get("/api/cameras").json()[0]["name"] == "Normal"

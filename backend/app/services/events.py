@@ -14,6 +14,7 @@ class Events:
         self.lock = Lock()
         self.messages = deque(maxlen=100)
         self.sequence = 0
+        self.retired = False
 
     def emit(self, kind, record):
         with self.lock:
@@ -44,6 +45,9 @@ class Events:
         cursor = self.sequence
         try:
             while True:
+                if self.retired:
+                    await ws.close(4001)
+                    return
                 with self.lock:
                     changes = [m for m in self.messages if m["sequence"] > cursor]
                     cursor = self.sequence
