@@ -8,6 +8,19 @@ A local PPE monitoring console for Apple silicon. Select a webcam or upload site
 
 Use Node.js 22 or 24, Git and [uv](https://docs.astral.sh/uv/). The Python 3.12 environment below keeps PyTorch and OpenCV separate from your system Python. From an existing checkout, skip the clone and enter the repository root.
 
+**One-terminal setup**
+
+```bash
+git clone https://github.com/Antrikshcodes/open-innovation-ps.git
+cd open-innovation-ps
+bash scripts/setup.sh
+bash scripts/start.sh
+```
+
+Keep the terminal open and visit [the dashboard](http://127.0.0.1:3000). Use Ctrl+C to stop both services. On later runs, only the start command is needed.
+
+### Manual setup
+
 **Terminal 1 · API**
 
 ```bash
