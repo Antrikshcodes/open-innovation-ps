@@ -246,7 +246,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="inline">
               {health?.demo && <span className="demo-tag">Demo</span>}
-              <Live reviewing={path === "/timeline"} />
+              <Live reviewing={path === "/timeline" || path === "/monitor"} />
               <span className="calendar">
                 <CalendarDays size={16} />
                 {date}

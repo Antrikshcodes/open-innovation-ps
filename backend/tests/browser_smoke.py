@@ -218,6 +218,7 @@ def check():
         expect(page.locator(".badge.complete")).to_be_visible(timeout=90000)
         shortcuts = page.get_by_role("group", name="Flagged video moments")
         expect(shortcuts).to_be_visible()
+        expect(page.locator(".live-notice")).to_have_count(0)
         assert page.evaluate(fit), "Mobile monitor overflows"
         worker = page.get_by_role("button", name="Focus worker").first
         expect(worker).to_be_visible()
@@ -226,6 +227,7 @@ def check():
         page.get_by_role("button", name="Clear worker focus").click()
         expect(page.locator(".screen svg rect")).to_have_count(0)
         page.set_viewport_size({"width": 1440, "height": 920})
+        page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=screenshots / "monitor.png", full_page=True,
                         mask=[page.locator(".screen")], mask_color="#15191E")
         page.set_viewport_size({"width": 390, "height": 920})
