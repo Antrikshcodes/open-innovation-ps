@@ -3,7 +3,15 @@ from dataclasses import dataclass
 from hashlib import sha256
 from threading import Lock
 
-from app.config import DEVICE, DIGEST, WEIGHTS
+from app.config import (
+    DEVICE,
+    DIGEST,
+    MACHINE_CONF,
+    NEGATIVE_CONF,
+    PERSON_CONF,
+    PPE_CONF,
+    WEIGHTS,
+)
 from app.detection.risk import MACHINES
 from app.schemas import Box
 
@@ -40,7 +48,17 @@ class Detector:
             if WEIGHTS.is_file()
             else "missing"
         )
-        return {"state": state, "device": self.device, "error": self.error}
+        return {
+            "state": state,
+            "device": self.device,
+            "error": self.error,
+            "thresholds": {
+                "person": PERSON_CONF,
+                "gear": PPE_CONF,
+                "negative": NEGATIVE_CONF,
+                "machine": MACHINE_CONF,
+            },
+        }
 
     def load(self):
         with self.lock:
@@ -70,7 +88,12 @@ class Detector:
                 self.net = model
                 self.error = None
             except Exception as exc:
-                self.error = str(exc)[:250]
+                self.error = (
+                    str(exc)
+                    if isinstance(exc, ValueError)
+                    and str(exc).startswith(("PPE checkpoint", "Checkpoint lacks"))
+                    else "Check PyTorch, Ultralytics and the installed weights."
+                )
                 raise ValueError(f"Model setup failed. {self.error}") from exc
 
     def predict(self, frame):
@@ -103,6 +126,8 @@ class Detector:
                 output.boxes.data.detach().cpu().tolist()
             ):
                 label = self.labels.get(int(idx))
+                h, w = frame.shape[:2]
+                x, y, r, b = max(0, x), max(0, y), min(w, r), min(h, b)
                 if label and int(x) < int(r) and int(y) < int(b):
                     detections.append(
                         Detection(

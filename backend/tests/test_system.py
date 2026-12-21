@@ -384,3 +384,17 @@ def test_event_socket(client):
         assert changes[-1]["incident"]["status"] == "Acknowledged"
     with client.websocket_connect("/ws/events") as events:
         assert events.receive_json()["changes"] == []
+
+
+def test_confidence_policy(monkeypatch):
+    from app.config import confidence
+
+    monkeypatch.setenv("SITEGUARD_NEGATIVE_CONF", "nan")
+    with pytest.raises(RuntimeError):
+        confidence("NEGATIVE_CONF", 0.65, 0.65)
+    monkeypatch.setattr("app.detection.tracking.NEGATIVE_CONF", 0.9)
+    t = Tracker()
+    for _ in range(4):
+        assert not t.update([person, missing])[0]["alerts"]
+    monkeypatch.setattr("app.detection.tracking.PERSON_CONF", 0.95)
+    assert not t.update([person])

@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from app.config import NEGATIVE_CONF, PERSON_CONF, PPE_CONF
 from app.schemas import Box
 
 if TYPE_CHECKING:
@@ -48,7 +49,9 @@ class Track:
     def affinity(self, box):
         # Predict through short dropouts without discarding the last measured overlap.
         step = min(self.missed + 1, 3)
-        predicted = tuple(v + self.velocity[i % 2] * step for i, v in enumerate(self.box))
+        predicted = tuple(
+            v + self.velocity[i % 2] * step for i, v in enumerate(self.box)
+        )
         return max(overlap(self.box, box) * 0.95, overlap(predicted, box))
 
     def measure(self, box):
@@ -68,7 +71,7 @@ class Track:
         sign = 0
         if bool(positive) != bool(negative):
             best = max(candidates, key=lambda d: d.score)
-            if best.score >= (0.5 if positive else 0.65):
+            if best.score >= (PPE_CONF if positive else NEGATIVE_CONF):
                 sign = 1 if positive else -1
                 result.update(
                     label=gear.title() + (" detected" if positive else " not detected"),
@@ -91,7 +94,9 @@ class Tracker:
         self.serial = 0
 
     def update(self, detections):
-        people = [p for p in detections if p.label == "person" and p.score >= 0.5]
+        people = [
+            p for p in detections if p.label == "person" and p.score >= PERSON_CONF
+        ]
         assigned = {}
         matches = sorted(
             (

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from app.config import MACHINE_CONF
 from app.detection.geometry import anchor, contains, gap
 from app.detection.tracking import overlap
 from app.schemas import Incident
@@ -35,7 +36,7 @@ class Risk:
         for tr in self.tracks.values():
             tr.missed += 1
         for hit in sorted(detections, key=lambda d: -d.score):
-            if hit.label not in MACHINES.values() or hit.score < 0.5:
+            if hit.label not in MACHINES.values() or hit.score < MACHINE_CONF:
                 continue
             candidates = [
                 m for m in self.tracks.values() if m.missed and m.label == hit.label
