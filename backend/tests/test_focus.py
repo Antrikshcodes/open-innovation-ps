@@ -36,6 +36,36 @@ def test_ignore_clipped_misplaced_conflicting_and_weak_items(items):
     assert refine(frame, [person], lambda _: items) == [person]
 
 
+def test_upload_uses_per_job_recheck_without_changing_shared_model(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+
+    class Model:
+        def load(self):
+            pass
+
+        def status(self):
+            return {"state": "ready"}
+
+        def predict(self, image):
+            return [person] if image.shape == frame.shape else [cue]
+
+    monkeypatch.setattr("app.services.media.sample_video",
+                        lambda _: ((frame.copy(), i/2, 0) for i in range(5)))
+    with TestClient(create_app(tmp_path, Model())) as client:
+        route = "/api/video/analyze"
+        files = {"file": ("test.avi", b"RIFF1234AVI test", "video/x-msvideo")}
+        assert client.post(route + "?recheck=invalid", files=files).status_code == 422
+        for enabled in [False, True, False]:
+            url = route + ("?recheck=true" if enabled else "")
+            response = client.post(url, files=files)
+            assert response.status_code == 202
+            job = client.get("/api/video/" + response.json()["id"]).json()
+            assert job["state"] == "complete" and job["recheck"] is enabled
+            assert job["latest"]["count"] == int(enabled)
+            assert job["summary"]["violation"] == (3 if enabled else 0)
+
+
 def test_full_frame_disagreement_vetoes_new_cue_and_work_is_bounded():
     seen = []
 

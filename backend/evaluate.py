@@ -85,11 +85,17 @@ def main():
     source.add_argument("--trajectories", action="store_true", help="Score labeled work-site tracks")
     source.add_argument("--sard", action="store_true", help="Run SARD clips through the full pipeline")
     source.add_argument("--videos", action="store_true", help="Evaluate temporal behavior instead")
+    parser.add_argument("--recheck", action="store_true", help="Include upper-body PPE rechecks")
     args = parser.parse_args()
     detector = Detector()
     detector.load()
     output = dict(host=platform.platform(), opencv=cv2.__version__,
                   revision=REVISION, model=detector.status())
+    output["recheck"] = args.recheck
+    if args.recheck:
+        from app.detection.focus import FocusedPredictor
+
+        detector = FocusedPredictor(detector)
     if args.trajectories:
         from evaluation.sard import clip
         from evaluation.trajectories import trajectory

@@ -193,6 +193,7 @@ def router(repo, sessions, *, demo=None):
         file: UploadFile,
         tasks: BackgroundTasks,
         camera: ResourceId = "upload",
+        recheck: bool = False,
         threshold: float = Query(0.025, ge=0, le=0.2),
     ):
         if camera == "training" or not await run_in_threadpool(
@@ -222,7 +223,7 @@ def router(repo, sessions, *, demo=None):
         if model.status()["state"] == "missing":
             raise HTTPException(503, "Install the PPE model first. See Settings.")
         try:
-            key = sessions.reserve(source, camera, threshold)
+            key = sessions.reserve(source, camera, threshold, recheck=recheck)
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
 

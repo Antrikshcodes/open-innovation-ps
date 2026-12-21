@@ -5,6 +5,17 @@ from app.detection.model import Detection
 from app.detection.tracking import belongs, overlap
 
 
+class FocusedPredictor:
+    """Per-job adapter. Share weights and locking with normal sessions."""
+
+    def __init__(self, model):
+        self.model = model
+
+    def predict(self, frame):
+        hits = self.model.predict(frame)
+        return refine(frame, hits, self.model.predict)
+
+
 def refine(frame, detections, infer):
     """Recheck unresolved items on at most two people per sampled frame."""
     height, width = frame.shape[:2]

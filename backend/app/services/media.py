@@ -11,6 +11,7 @@ from PIL import Image
 
 from app.config import FPS
 from app.detection.pipeline import Pipeline
+from app.detection.focus import FocusedPredictor
 from app.storage.repository import now
 
 SUFFIXES = {".mp4", ".mov", ".webm", ".avi", ".mkv"}
@@ -149,7 +150,7 @@ class Sessions:
                 machines=len(result["machinery"]),
             )
 
-    def reserve(self, source, camera="upload", threshold=0.025):
+    def reserve(self, source, camera="upload", threshold=0.025, *, recheck=False):
         with self.lock:
             if any(j["state"] in ("queued", "running") for j in self.jobs.values()):
                 raise ValueError("Another video is being processed.")
@@ -160,6 +161,7 @@ class Sessions:
                 "id": key,
                 "source": source,
                 "state": "queued",
+                "recheck": recheck,
                 "camera": camera,
                 "threshold": threshold,
                 "progress": 0,
@@ -191,6 +193,7 @@ class Sessions:
                             "source",
                             "camera",
                             "threshold",
+                            "recheck",
                         )
                     }
                     for j in self.jobs.values()
@@ -228,7 +231,7 @@ class Sessions:
             with self.lock:
                 job["state"] = "running"
             pipeline = Pipeline(
-                self.model,
+                FocusedPredictor(self.model) if job['recheck'] else self.model,
                 self.repo,
                 job["source"],
                 session,
