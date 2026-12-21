@@ -30,6 +30,23 @@ def test_summary(tmp_path):
     assert c.get("/api/analytics?zone_id=other").json()["total"] == 0
 
 
+def test_weekly_includes_empty_weeks_and_partial_boundaries(tmp_path):
+    from datetime import date
+
+    from app.schemas import Incident
+    from app.services.analytics import aggregate
+    from app.storage.repository import Repository
+
+    repo = Repository(tmp_path)
+    for day in ("2026-03-01", "2026-03-17"):
+        repo.add(Incident(**record), observed_at=day + "T09:00:00+00:00")
+    data, _ = aggregate(repo, date(2026, 3, 1), date(2026, 3, 17))
+    assert [(r["day"], r["total"]) for r in data["weekly"]] == [
+        ("2026-02-23", 1), ("2026-03-02", 0), ("2026-03-09", 0), ("2026-03-16", 1)
+    ]
+    assert sum(r["total"] for r in data["daily"]) == data["total"] == 2
+
+
 def test_reports(tmp_path):
     c = TestClient(create_app(tmp_path))
     incident = c.post("/api/incidents", json=record | {"source": "=1+1"}).json()

@@ -1,6 +1,6 @@
 """One UTC reporting window for charts, exports and assistant facts."""
 
-from collections import Counter, defaultdict
+from collections import Counter
 from datetime import date, timedelta
 
 from fastapi import HTTPException
@@ -24,7 +24,10 @@ def aggregate(repo, start, end, camera=None, zone=None):
     daily = {
         str(start + timedelta(days=i)): Counter() for i in range((end - start).days + 1)
     }
-    weekly = defaultdict(Counter)
+    weekly = {}
+    for day_key in daily:
+        day = date.fromisoformat(day_key)
+        weekly.setdefault(str(day - timedelta(days=day.weekday())), Counter())
     labels = {r["id"]: r["name"] for r in repo.cameras()}
     labels.update(default="Browser webcam", upload="Uploaded video")
     cameras = Counter()
