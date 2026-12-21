@@ -22,6 +22,15 @@ def test_duplicate_and_substitution_are_not_true_positives(tmp_path):
     assert report["classes"]["person"]["recall"] is None
 
 
+def test_unreviewed_candidate_never_reaches_opencv(tmp_path):
+    from compare_ppe import Candidate
+
+    model = tmp_path / "unknown.onnx"
+    model.write_bytes(b"unknown")
+    with pytest.raises(ValueError, match="exact reviewed"):
+        Candidate("p2", model)
+
+
 def test_retention_requires_a_worker_and_preserves_class():
     from evaluate import attributed
 
