@@ -214,7 +214,31 @@ def check():
         expect(page.get_by_text("No incidents recorded")).to_be_visible()
         assert httpx.get(API + "/api/incidents/" + item["id"]).status_code == 404
         page.get_by_role("link", name="Try synthetic reel").click()
-        page.get_by_role("button", name="Run sample analysis").click()
+        # Delay only dispatch, then let FastAPI create and cancel the real job.
+        # No demo IDs or detector output are supplied by the browser test.
+        page.evaluate("""() => {
+          const original = window.fetch;
+          const hold = new Promise(resolve => {window.releaseAnalysis = resolve;});
+          window.fetch = async (input, init) => {
+            if (String(input).endsWith('/api/demo/analyze')) await hold;
+            return original(input, init);
+          };
+        }""")
+        run_sample = page.get_by_role("button", name="Run sample analysis")
+        run_sample.click()
+        page.get_by_role("button", name="Cancel analysis").click()
+        expect(page.get_by_role("button", name="Cancelling")).to_be_disabled()
+        page.evaluate("window.releaseAnalysis()")
+        expect(page.locator(".viewer .badge.stopped")).to_be_visible(timeout=30000)
+        assert httpx.get(API + "/api/video/current").json() is None
+        page.goto(BASE)
+        page.get_by_role("button", name="Reset demo").click()
+        with page.expect_response("**/api/demo/reset") as reset:
+            page.get_by_role("button", name="Start fresh").click()
+        assert reset.value.ok
+        expect(page.get_by_text("No incidents recorded")).to_be_visible()
+        page.get_by_role("link", name="Try synthetic reel").click()
+        run_sample.click()
         expect(page.locator(".badge.complete")).to_be_visible(timeout=90000)
         shortcuts = page.get_by_role("group", name="Flagged video moments")
         expect(shortcuts).to_be_visible()
