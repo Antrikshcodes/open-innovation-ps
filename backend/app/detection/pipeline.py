@@ -11,6 +11,15 @@ from .overlay import annotate
 from .tracking import Tracker
 
 
+def preview(frame):
+    h, w = frame.shape[:2]
+    scale = 1280 / max(w, h)
+    if scale >= 1:
+        return frame
+    return cv2.resize(frame, (round(w * scale), round(h * scale)),
+                      interpolation=cv2.INTER_AREA)
+
+
 class Pipeline:
     def __init__(
         self, model, repo, source, session_id=None, camera_id="default", threshold=0.025
@@ -34,13 +43,15 @@ class Pipeline:
     def process(self, frame, offset=None):
         observed_at = now()
         h, w = frame.shape[:2]
-        scale = min(1, 1280 / max(w, h))
-        if scale < 1:
-            frame = cv2.resize(
-                frame,
-                (round(w * scale), round(h * scale)),
-                interpolation=cv2.INTER_AREA,
-            )
+        frame = preview(frame)
+        ph, pw = frame.shape[:2]
+
+        def source_box(box):
+            if box is None:
+                return None
+            return tuple(max(0, min(limit, round(v * limit / size)))
+                         for v, limit, size in zip(box, (w, h, w, h), (pw, ph, pw, ph)))
+
         hits = self.model.predict(frame)
         people = self.tracker.update(hits)
         zones = [z for z in self.repo.zones(self.camera_id) if z["enabled"]]
@@ -99,16 +110,21 @@ class Pipeline:
                 for state in ("compliant", "violation", "uncertain")
             )
         )
+        for person in people:
+            for item in (person, person["helmet"], person["vest"]):
+                item["source_bbox"] = source_box(item["bbox"])
         return {
+            "source_width": w,
+            "source_height": h,
             "timestamp": observed_at,
             "offset": offset,
             "width": frame.shape[1],
             "height": frame.shape[0],
-            "detections": [asdict(hit) for hit in hits],
+            "detections": [dict(asdict(hit), source_bbox=source_box(hit.box)) for hit in hits],
             "workers": people,
             "session_id": self.session_id,
             "camera_id": self.camera_id,
-            "machinery": [asdict(m) for m in machines],
+            "machinery": [dict(asdict(m), source_bbox=source_box(m.bbox)) for m in machines],
             "zones": zones,
             "incidents": incidents,
             "count": self.count,

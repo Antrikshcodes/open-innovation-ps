@@ -6,13 +6,13 @@ import os
 from collections import Counter
 from pathlib import Path
 
-import cv2
 
 os.environ["SITEGUARD_ENGINE"] = "opencv"
 
 from app.detection.model import Detector
 from app.detection.onnx import CLASSES, predict
 from app.detection.tracking import Tracker
+from app.detection.pipeline import preview
 from app.services.media import sample_video
 
 
@@ -39,11 +39,7 @@ def trace(path):
     decoded, attributed, states, alerts = (Counter() for _ in range(4))
     samples = 0
     for frame, _, _ in sample_video(path):
-        h, w = frame.shape[:2]
-        scale = 1280 / max(h, w)
-        if scale < 1:
-            frame = cv2.resize(frame, (round(w * scale), round(h * scale)),
-                               interpolation=cv2.INTER_AREA)
+        frame = preview(frame)
         samples += 1
         hits = predict(probe, frame)
         decoded.update(hit.label for hit in hits)
