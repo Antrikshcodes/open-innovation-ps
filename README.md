@@ -2,9 +2,11 @@
 
 **See the Risk. Prevent the Incident.**
 
-A safety monitoring console for Apple silicon, with local SQLite or optional Supabase persistence. Select a webcam or upload site footage, inspect annotated samples, and review potential helmet and safety vest incidents with their evidence. The dashboard starts empty. All observations come from the local API.
+**CodeBuild 2.0 · Open Innovation**
 
-[Phase 3 results and commits](docs/PHASE-3.md) · [Three-minute demo](docs/DEMO.md) · [Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [API](docs/API.md) · [Model card](docs/MODEL.md)
+SiteGuard analyzes construction footage on a local workstation. Its **Risk timeline** turns potential PPE, restricted-zone and machinery proximity events into an ordered review queue. Pick a flagged moment, isolate the worker in the frame, inspect the trigger and record a decision. Every count starts at zero or remains unassessed until observations arrive.
+
+[Three-minute demo](docs/DEMO.md) · [Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [API](docs/API.md) · [Model card](docs/MODEL.md)
 
 ## Why SiteGuard
 
@@ -17,6 +19,8 @@ A supervisor reviewing long recordings must find the few frames that deserve att
 [Mobile overview at 390 px](docs/screens/overview-390.png) · Captured with Playwright before any camera or incident was added.
 
 ## Features
+
+**Risk timeline** groups simultaneous events from one session. Select a track in the sequence, toggle **Focus** and open the original evidence. Review the event in place or follow the worker history for this session. The Open filter narrows the queue while retaining the overall counts.
 
 Use **Restricted zones** to draw a polygon on a local clip, captured webcam frame or normalized grid. Choose the matching camera profile, enable it and set severity. The editor supports moving vertices and manual coordinate entry. Boundaries are included. An overlap alone does not trigger entry.
 
@@ -72,16 +76,18 @@ Open [SiteGuard](http://127.0.0.1:3000) and choose **Settings → Load and verif
 
 ## Hackathon quick start
 
-After setup, use a consenting, authorized clip in a safe training environment. Replace the path below with your clip, or substitute `--synthetic` for the path to prepare the optional noncommercial [Simuletic test reel](docs/DEMO.md). The reel consists of repeated synthetic stills. It exercises real inference and should never be presented as site footage.
+After setup, stop the development server before making the production build. Prepare the [optional Simuletic test reel](docs/DEMO.md) only for permitted noncommercial use. For an authorized recording, replace `--synthetic` with the quoted local path and select **Video upload** during the demo.
 
 ```bash
-bash scripts/rehearse.sh "/absolute/path/to/approved.mp4"
+bash scripts/rehearse.sh --synthetic
 bash scripts/start.sh --demo
 ```
 
-Run `bash scripts/check.sh` in another terminal. Demo mode selects the OpenCV CPU runtime, local queries and a new isolated directory each time. It needs no credentials. Use the [timed script and zone coordinates](docs/DEMO.md). Prepare and build before going offline.
+Open the [isolated demo](http://127.0.0.1:3100) and check the **Local demo** label. Run `bash scripts/check.sh --demo` in a second terminal to verify both services. The API on 8100 uses local storage and the OpenCV CPU runtime. No cloud credentials are required. Prepare the reel and build before going offline.
 
-## Demo walkthrough
+Choose **Try synthetic reel → Run sample analysis → Open risk timeline**. The reel uses eight repeated, labelled synthetic stills. Inference runs on demand. The training profile starts with a sample boundary and resets tracks between scenes. If no alert appears, check the observations and profile. Choose **Overview → Reset demo → Start fresh** between presentations. The previous database and evidence remain in `backend/data/demos`. See the [three-minute walkthrough](docs/DEMO.md) for narration, attribution and recovery.
+
+## Normal camera and upload workflow
 
 1. In **Cameras**, select **Add camera**, name the location, scan, grant access and save. Alternatively, use the default webcam directly in **Live monitoring**.
 2. Start monitoring. The camera sends JPEGs with one request in flight. A live control remains visible across pages. Stop when finished.
@@ -107,7 +113,7 @@ Read the [model card and thresholds](docs/MODEL.md) and [endpoint guide](docs/AP
 
 ## Optional services
 
-Use the [Supabase and assistant guide](docs/CLOUD.md) to apply the three migrations, configure an operator and enable private JPEG storage. Select `SITEGUARD_STORAGE=supabase` only after populating all required backend settings. For free-text classification set `OPENAI_API_KEY` on the backend and restart. Suggested questions remain local. Keep every credential out of frontend code.
+Use the [Supabase and assistant guide](docs/CLOUD.md) to apply the four migrations, configure an operator and enable private JPEG storage. Select `SITEGUARD_STORAGE=supabase` only after populating all required backend settings. For free-text classification set `OPENAI_API_KEY` on the backend and restart. Suggested questions remain local. Keep every credential out of frontend code.
 
 ## Configuration and troubleshooting
 
@@ -135,12 +141,12 @@ npm start
 
 The test suite uses isolated databases, generated frames and controlled detections. Its checkpoint smoke test runs only when the pinned weights are installed. The [verification workflow](.github/workflows/verify.yml) installs CPU PyTorch, downloads the checkpoint, runs those checks and exercises browser navigation, virtual camera streaming, uploads and incident review against a disposable database.
 
-The CI workflow also creates a disposable PostgreSQL cluster to check all three migrations and application row isolation. The test uses stand-ins for Supabase-specific Auth and Storage schema objects. Auth and Storage HTTP calls and LLM intent responses use controlled test transports. Live provider access requires project configuration.
+The CI workflow also creates a disposable PostgreSQL cluster to check all four migrations and application row isolation. The test uses stand-ins for Supabase-specific Auth and Storage schema objects. Auth and Storage HTTP calls and LLM intent responses use controlled test transports. Live provider access requires project configuration.
 
 See the [development guide](docs/DEVELOPMENT.md) for the full verification sequence, audit commands and test boundaries.
 
 ## Known limits and roadmap
 
-This version runs one API process on a trusted workstation. Cloud mode is restricted to a single configured operator. Camera profiles refer to browser devices, with no RTSP support. The latest annotated samples and incident evidence are available. There is no full-length rendered video download. Default sampling can miss brief events. Tracking IDs can switch or expire. Use matched camera framing for every zone.
+This version runs one API process on a trusted workstation. Cloud mode is restricted to a single configured operator. Camera profiles refer to browser devices, with no RTSP support. The timeline covers recorded alerts, with grouped moments per page. It does not store continuous footage or track identities across sessions. Crowded scenes can obscure labels. Unsupported characters in OpenCV annotations display as question marks. The console retains the original zone names. Earlier demos remain on disk until separately removed. There is no full-length rendered video download. Default sampling can miss brief events. Tracking IDs can switch or expire. Use matched camera framing for every zone.
 
 Next, benchmark CPU and MPS with labelled, consented construction videos. Establish false-alert and recall targets, validate the two cloud integrations in a staging project, and add team roles, evidence retention, camera calibration and durable job recovery before broader use.

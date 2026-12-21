@@ -15,7 +15,7 @@ git diff --check
 git status --short
 ```
 
-The standalone model tests use installed weights. The real WebSocket test also requires the [synthetic test reel](DEMO.md). Without these resources, pytest explicitly skips relevant checks. The PostgreSQL test needs a disposable cluster, never a production DSN. Use the included Linux workflow to test all three SQL migrations. Keep local credentials in the ignored environment file and never use a real site database for browser testing.
+The standalone model tests use installed weights. The real WebSocket test also requires the [synthetic test reel](DEMO.md). Without these resources, pytest explicitly skips relevant checks. The PostgreSQL test needs a disposable cluster, never a production DSN. Use the included Linux workflow to test all four SQL migrations. Keep local credentials in the ignored environment file and never use a real site database for browser testing.
 
 ## Verification workflow
 
@@ -26,10 +26,14 @@ The standalone model tests use installed weights. The real WebSocket test also r
 | Python | Storage, review history, filtering, auth, geometry, tracking, ambiguous detections, duplicate suppression, concurrency, decoding, sessions, reports and assistant intent validation |
 | Inference | Direct PyTorch preflight on CPU and real OpenCV worker, helmet and vest detections streamed over a test socket. Controlled fixtures exercise sustained negative labels and proximity rules |
 | Postgres | Two simulated users, tenant separation, data access and aggregate checks on disposable PostgreSQL |
-| UI | Five render and error-handling tests, ESLint, strict TypeScript and a production webpack build |
-| Chromium | Responsive overview, menu, virtual camera start/stop, video upload, detector-generated zone evidence, status changes, persisted preference, zone edits and deletion, CSV, PDF, cited answer, resolution and camera removal |
+| UI | Eight rendering, timeline and error-handling tests, ESLint, strict TypeScript and a production webpack build |
+| Chromium | Responsive overview, menu, virtual camera start/stop, video upload, detector-generated zone evidence, status changes, persisted preference, zone edits and deletion, CSV, PDF, cited answer, resolution, camera removal, reset, guided synthetic analysis, JPEG decode, focus and timeline review |
 
-Workflow dispatch also requests a hosted macOS CPU run. Hosted runners can queue. No workflow tests a physical webcam or proves MPS usage. Browser artifacts contain only the initial empty workspace. The workflow exercises a local test account configuration. The synthetic media attribution and restrictions apply to the reel, which stays outside Git.
+Workflow dispatch also requests a hosted macOS CPU run. Hosted runners can queue. No workflow tests a physical webcam or proves MPS usage. Browser artifacts include empty overview screenshots and a timeline view with the media area masked. The workflow exercises a local test account configuration. The synthetic media attribution and restrictions apply to the reel, which stays outside Git.
+
+## Browser rehearsal
+
+The browser check starts at `http://127.0.0.1:3100` and requires an empty demo API at port 8100. It refuses normal mode. Run against a fresh rehearsal with the sample prepared. Use the workflow for Playwright installation and virtual camera flags. This is a destructive test of the disposable demo workspace, including the reset control. It never needs real worker footage.
 
 ## Security and operating assumptions
 

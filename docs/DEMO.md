@@ -34,7 +34,7 @@ The timeline shows sampled evidence. Marker spacing follows sequence, so use the
 
 ## Reset and recovery
 
-- Stop any camera and let analysis and exports finish. Choose **Overview → Reset demo → Start fresh**. Connected demo tabs reload. Check that the incident count returns to zero. The detector stays loaded. Previous run directories remain under `backend/data/demos`. This is a workspace switch, not a privacy deletion.
+- Stop any camera and let analysis and exports finish. Choose **Overview → Reset demo → Start fresh**. Connected demo tabs reload. Check that the incident count returns to zero. The detector stays loaded. Previous run directories remain under `backend/data/demos`. Manage their retention separately.
 - If a tab was disconnected, refresh it. To recover after an API restart, stop both services with Ctrl+C, run `bash scripts/start.sh --demo` again and reload. If preparation was incomplete, repeat `bash scripts/rehearse.sh --synthetic` online before starting.
 - If disconnected during upload, return to Live monitoring and choose Open analysis while it is active. After completion use Incidents and filter by session. If a webcam disconnects, deliberately restart it or switch to the prepared reel.
 - If there are no alerts, inspect worker observations and the saved zone profile. Explain the actual result and use a previously rehearsed run only if explicitly identified. Never seed records or lower thresholds to promise a result.
