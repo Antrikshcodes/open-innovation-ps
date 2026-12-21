@@ -53,7 +53,18 @@ export type Incident = {
   bbox: number[] | null;
 };
 export type List = { total: number; items: Incident[] };
+export type Active = {
+  id: string;
+  source: string;
+  camera: string;
+  started: string;
+  count: number;
+  workers: number;
+  machines: number;
+  threshold: number;
+};
 export type Stats = {
+  active: Active[];
   workers: number;
   sessions: number;
   total: number;
@@ -169,11 +180,13 @@ export function useData<T>(path: string | null, interval = 0) {
       }
     }
     read(path);
+    if (interval) window.addEventListener("siteguard:refresh", reload);
     return () => {
+      window.removeEventListener("siteguard:refresh", reload);
       closed = true;
       clearTimeout(timer);
     };
-  }, [key, path, interval]);
+  }, [key, path, interval, reload]);
   return { ...(state.path === path ? state : {}), reload };
 }
 export async function discover() {

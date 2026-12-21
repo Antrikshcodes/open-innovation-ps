@@ -23,6 +23,7 @@ import { useData, dateTime, type Stats } from "@/lib/api";
 import { useSystem } from "./shell";
 import { Button } from "./ui/button";
 import { PanelTitle, Heading, Empty, ErrorBox, Badge } from "./common";
+import { Sessions } from "./live";
 import { Blueprint } from "./blueprint";
 import { Charts, Range } from "./charts";
 
@@ -130,6 +131,7 @@ export default function Overview({
       )}
       {s && (
         <div className="stack">
+          {!analytics && <Sessions sessions={s.active || []} />}
           <div className="tiles">
             {analytics ? (
               <>

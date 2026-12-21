@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { useData, type Health, type List } from "@/lib/api";
+import { Live } from "./live";
 import Monitor from "./monitor";
 
 const routes = [
@@ -192,6 +193,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               <strong>{routes.find((r) => r.href === path)?.label}</strong>
             </div>
             <div className="inline">
+              <Live />
               <span className="calendar">
                 <CalendarDays size={16} />
                 {date}

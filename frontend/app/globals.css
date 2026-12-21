@@ -1332,3 +1332,45 @@ input[type="range"] {
   background: #e4f5ed;
   color: #147553;
 }
+.live-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #9a561c;
+  padding: 5px 9px;
+  background: #fff2e7;
+  border-radius: 7px;
+}
+.live-status.online {
+  background: #e9f6ef;
+  color: #147553;
+}
+.live-notice {
+  position: fixed;
+  top: 76px;
+  right: 20px;
+  z-index: 14;
+  background: white;
+  padding: 17px 15px 17px 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 10px;
+  box-shadow: 0 6px 32px #17222d24;
+  border-left: 4px solid var(--orange);
+  max-width: min(380px, 90vw);
+  overflow-wrap: anywhere;
+  animation: fade 0.18s;
+}
+@media (max-width: 620px) {
+  .live-status span {
+    display: none;
+  }
+  .live-status {
+    padding: 6px;
+  }
+  .entry > div {
+    min-width: 90px;
+  }
+}
