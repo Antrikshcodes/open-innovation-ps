@@ -1,10 +1,16 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
-export const API = (
+const normalAPI = (
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
 ).replace(/\/$/, "");
+// The rehearsal console always targets its companion loopback process.
+export const API =
+  typeof window !== "undefined" && window.location.port === "3100"
+    ? "http://127.0.0.1:8100"
+    : normalAPI;
 export type Health = {
+  sample_ready: boolean;
   demo: boolean;
   assistant: boolean;
   status: string;

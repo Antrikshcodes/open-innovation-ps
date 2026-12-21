@@ -2,13 +2,19 @@
 # Check the running local stack without reading or creating incident records.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-curl --max-time 10 -fsS http://127.0.0.1:3000/ -o /dev/null
+web_port=3000
+api_port=8000
+if [[ "${1:-}" == "--demo" ]]; then
+  web_port=3100
+  api_port=8100
+fi
+curl --max-time 10 -fsS "http://127.0.0.1:$web_port/" -o /dev/null
 echo "Console reachable"
-backend/.venv/bin/python - <<'PY'
+backend/.venv/bin/python - "$api_port" <<'PY'
 import json,sys
 from urllib.request import urlopen
 def read(path):
-    with urlopen("http://127.0.0.1:8000"+path,timeout=8) as r:
+    with urlopen("http://127.0.0.1:"+sys.argv[1]+path,timeout=8) as r:
         return json.load(r)
 auth=read("/api/auth/status")
 print("Storage",auth["storage"])
@@ -16,6 +22,8 @@ if not auth["authenticated"]:
     sys.exit("Operator sign-in required. Check the model in Settings after signing in.")
 data=read("/health")
 print("API",data["status"],"· model",data["model"]["state"],"· selected device",data["model"]["device"])
+if data["demo"] != (sys.argv[1]=="8100"):
+    sys.exit("Unexpected workspace. Check the startup command.")
 print("Rehearsal workspace" if data.get("demo") else "Normal workspace")
 if data["model"]["state"] not in ("installed","ready"):
     sys.exit("Model unavailable. Check Settings.")

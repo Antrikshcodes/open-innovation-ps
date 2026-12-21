@@ -18,11 +18,13 @@ import {
   type Zone,
   type Point,
 } from "@/lib/api";
+import { useSystem } from "@/components/shell";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Heading, ErrorBox, Badge, Empty } from "@/components/common";
 
 export default function Page() {
+  const { health } = useSystem();
   const { data: cameras } = useData<Camera[]>("/api/cameras");
   const [source, select] = useState("upload");
   const {
@@ -144,6 +146,7 @@ export default function Page() {
           }}
         >
           <option value="upload">Uploaded video</option>
+          {health?.demo && <option value="training">Synthetic reel</option>}
           <option value="default">Default webcam</option>
           {cameras?.map((c) => (
             <option key={c.id} value={c.id}>
@@ -183,7 +186,7 @@ export default function Page() {
                     }}
                   />
                 </label>
-                {source !== "upload" && (
+                {source !== "upload" && source !== "training" && (
                   <Button
                     size="sm"
                     variant="outline"

@@ -47,8 +47,12 @@ export function Live() {
         }
       };
       ws.onopen = refresh;
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         if (closed) return;
+        if (event.code === 4001) {
+          window.location.replace("/");
+          return;
+        }
         status("Reconnecting");
         set([]);
         retry = window.setTimeout(connect, wait);

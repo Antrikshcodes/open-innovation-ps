@@ -192,7 +192,7 @@ export default function Settings() {
                 sign-in.
               </p>
               <small>
-                To enable cloud storage, apply all three migrations, add the
+                To enable cloud storage, apply all four migrations, add the
                 Supabase URL, publishable key, server database URL and operator
                 ID in the root .env file, then set SITEGUARD_STORAGE=supabase
                 and restart.

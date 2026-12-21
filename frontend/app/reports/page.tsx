@@ -152,6 +152,9 @@ export default function Reports() {
                       <>
                         <option value="default">Default webcam</option>
                         <option value="upload">Uploaded video</option>
+                        {zones?.some((z) => z.camera_id === "training") && (
+                          <option value="training">Synthetic reel</option>
+                        )}
                         {cameras?.map((c) => (
                           <option key={c.id} value={c.id}>
                             {c.name}

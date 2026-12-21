@@ -143,6 +143,9 @@ function Register() {
             <option value="">All cameras</option>
             <option value="default">Default webcam</option>
             <option value="upload">Uploaded videos</option>
+            {zones?.some((z) => z.camera_id === "training") && (
+              <option value="training">Synthetic reel</option>
+            )}
             {cameras?.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
