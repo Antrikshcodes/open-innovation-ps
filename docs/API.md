@@ -13,6 +13,7 @@ Use `GET /api/auth/status` to discover storage and login state. Cloud mode uses 
 | PUT | /api/zones/{id} | Replace all editable fields, including the enabled flag |
 | DELETE | /api/zones/{id} | Delete configuration while keeping incident history |
 | GET | /api/sessions | Active summary and last 50 persisted sessions |
+| GET | /api/sessions/{id}/timeline | Read evidence for a session. Use offset=0, limit=60 (1–100) and open_only=false. Unknown or inaccessible sessions return 404 |
 | GET | /api/analytics | Supply days (1–90), optional end date, camera_id or zone_id for counts, severity and UTC time buckets |
 | GET | /api/reports | Last 20 export records |
 | GET | /api/reports/export | Specify format=csv or pdf and kind=daily, weekly, incident, camera or zone. Daily and weekly fix the period. Camera and zone need camera_id and zone_id respectively. Optional end date in YYYY-MM-DD |
@@ -20,7 +21,22 @@ Use `GET /api/auth/status` to discover storage and login state. Cloud mode uses 
 | POST | /api/assistant | Free text in the question field, up to 400 characters. Requires a configured server key |
 | WS | /ws/events | Active sessions and created or updated incident summaries. Reconnect with a fresh HTTP read |
 
-Example zone body
+### Timeline contract
+
+The response contains `session`, `active`, `summary` and `items`. Summary keys are `total`, `pending` (Open), `high_open` and `tracks` (distinct session worker IDs). Counts cover all evidence-bearing records regardless of page or filter. Rows include the ID, type, severity, status, timestamp, offset, worker and machine context, zone name, confidence, description, bbox and evidence URL. The query offset counts rows. The item offset counts video seconds and is null for webcams. The browser requests each selected JPEG separately with credentials. A stale reference can still fail if files were removed.
+
+### Demo-only routes
+
+Run `bash scripts/start.sh --demo` for API port 8100 and UI port 3100. The normal application does not register either POST route. Check `demo` and `sample_ready` on `GET /health` first. Availability checks for both files. Verification occurs at analysis time.
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| POST | /api/demo/analyze | Empty body. Verifies the prepared reel, reserves profile training and returns 202 with id. Poll the ordinary video job. Missing or modified sample or busy slot returns 409. Missing model returns 503 |
+| POST | /api/demo/reset | Empty body. Returns reset=true after switching stores. Returns 409 while writes, sessions or analyses are active. Old event sockets close with 4001. Refresh the page and discard stale state |
+
+Send Content-Length even for an empty POST. The local assistant endpoint remains available. Free-text routing is disabled in demo mode.
+
+### Example zone body
 
 ```json
 {
