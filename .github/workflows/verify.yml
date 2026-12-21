@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["backend/**", "frontend/**", ".github/workflows/verify.yml"]
+    paths: ["backend/**", "supabase/**", "frontend/**", ".github/workflows/verify.yml"]
 permissions:
   contents: read
 concurrency:
@@ -37,6 +37,11 @@ jobs:
         run: |
           python download_model.py
           python -m pytest -q
+      - name: Check migrations and PostgreSQL tenant isolation
+        working-directory: backend
+        run: |
+          command -v pg_virtualenv || (sudo apt-get update && sudo apt-get install -y postgresql)
+          SITEGUARD_TEST_PG=disposable pg_virtualenv python -m pytest -q tests/test_postgres.py
       - name: Check and build UI
         working-directory: frontend
         run: |
