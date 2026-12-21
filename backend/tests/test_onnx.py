@@ -19,6 +19,26 @@ def test_per_class_suppression_and_unpadding():
         decode(data[:, :16], 1280, 720, 0.5, 0, 140)
 
 
+@pytest.mark.parametrize("w,h", [(377, 1279), (1280, 721), (641, 1080)])
+def test_letterbox_round_trip_and_rgb(w, h):
+    from app.detection.onnx import predict
+
+    class Net:
+        def setInput(self, blob):
+            assert blob.shape == (1, 3, 640, 640)
+            assert blob[0, :, 320, 320] == pytest.approx([1, 0, 0])
+            assert blob[0, :, 0, 0] == pytest.approx([114 / 255] * 3)
+
+        def forward(self):
+            a, b = [round(v * 640 / max(w, h)) for v in (w, h)]
+            raw = np.zeros((1, 18, 8400), np.float32)
+            raw[0, :5, 0] = [(640-a)//2 + a/2, (640-b)//2 + b/2, a, b, 0.9]
+            return raw
+
+    frame = np.full((h, w, 3), (0, 0, 255), np.uint8)
+    assert predict(Net(), frame)[0].box == (0, 0, w, h)
+
+
 def test_invalid_predictions_and_unrounded_negative_threshold():
     from app.detection.tracking import Tracker
 

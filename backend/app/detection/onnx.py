@@ -26,6 +26,9 @@ def decode(prediction, width, height, scale, left, top):
     rows = rows[np.isfinite(rows).all(axis=1) & (rows[:, 2:4] > 0).all(axis=1)]
     scores = rows[:, 4:].max(axis=1)
     labels = rows[:, 4:].argmax(axis=1)
+    # Match the integer raster actually placed in the letterbox on each axis.
+    sx = max(1, round(width * scale)) / width
+    sy = max(1, round(height * scale)) / height
     result = []
     for idx, name in CLASSES.items():
         selected = (labels == idx) & (scores >= 0.35) & (scores <= 1)
@@ -37,9 +40,9 @@ def decode(prediction, width, height, scale, left, top):
         keep = cv2.dnn.NMSBoxes(boxes.tolist(), conf.tolist(), 0.34999, 0.7)
         for i in np.asarray(keep, dtype=int).ravel():
             x, y, w, h = boxes[i]
-            x, y = (x - left) / scale, (y - top) / scale
-            x1, y1 = max(0, int(x)), max(0, int(y))
-            x2, y2 = min(width, int(x + w / scale)), min(height, int(y + h / scale))
+            x, y = (float(x) - left) / sx, (float(y) - top) / sy
+            x1, y1 = max(0, round(x)), max(0, round(y))
+            x2, y2 = min(width, int(round(x + float(w) / sx))), min(height, int(round(y + float(h) / sy)))
             if x1 < x2 and y1 < y2:
                 result.append(
                     Detection(name, float(conf[i]), (x1, y1, x2, y2))
