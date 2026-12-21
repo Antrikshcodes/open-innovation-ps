@@ -41,6 +41,12 @@ The review started from [26f5007](https://github.com/Antrikshcodes/open-innovati
 | Browser | Chromium used virtual media and explicit failure cases. Checked empty and recovered overview, permission denial, no device, camera release, upload rejection, analysis, filters, editing zones, worker focus, timestamp links, review, resolution, exports, cited answers and reset |
 | Security | npm audit, production-only npm audit and pip-audit found no known vulnerabilities in the checked environment. Local checks covered invalid origins, limits, credential redaction, expiry and bounded queries. See the security review for deployment conditions |
 
+## Final browser acceptance
+
+[GitHub Actions on aadf307](https://github.com/Antrikshcodes/open-innovation-ps/actions/runs/50868656395) passed the final runtime and test revision. The browser delayed submission until the operator clicked Cancel. The console waited for an ID, sent DELETE for that job, reached Stopped, verified an empty active queue, reset and completed the next real analysis. The test also verified that no floating toast obscures monitoring. The captured screen shows the alert in the header. CI masks the video area in shared screenshots by design.
+
+The expected network failures in the log came from intentionally blocked dashboard requests and a mismatched container returning 415. The test observed recovery and no uncaught page exceptions. The local normal-mode check also verified a rejected demo origin on both sockets, a rejected unknown host and missing demo-only actions.
+
 ## Reproduction and limits
 
 Run the [development gates](DEVELOPMENT.md) before starting services, then use the [judge checklist](demo-readiness-checklist.md). The [verified browser run](https://github.com/Antrikshcodes/open-innovation-ps/actions/runs/50867824433) includes the correction to the initial retry test. That test originally restored the API before the event socket finished opening. The automatic refresh removed the Retry control during the click. The test now waits for the connection and exercises a failed retry before recovery.
