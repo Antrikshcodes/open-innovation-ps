@@ -11,6 +11,7 @@ from PIL import Image
 
 from app.config import FPS
 from app.detection.pipeline import Pipeline
+from app.storage.repository import now
 
 SUFFIXES = {".mp4", ".mov", ".webm", ".avi", ".mkv"}
 LOGGER = logging.getLogger(__name__)
@@ -84,12 +85,23 @@ class Sessions:
         self.active = {}
         self.lock = Lock()
 
-    def start(self, source, camera=None):
+    def start(self, source, camera="default", threshold=0.025):
         key = uuid4().hex
         with self.lock:
             if camera and any(s["camera"] == camera for s in self.active.values()):
                 raise ValueError("This camera is already in use.")
-            self.active[key] = {"camera": camera, "workers": 0, "source": source}
+            state = {
+                "id": key,
+                "camera": camera,
+                "workers": 0,
+                "source": source,
+                "started": now(),
+                "count": 0,
+                "machines": 0,
+                "threshold": threshold,
+            }
+            self.repo.start_session(state)
+            self.active[key] = state
         self.repo.event(f"Monitoring started · {source}")
         return key
 
@@ -100,9 +112,18 @@ class Sessions:
     def stop(self, key):
         with self.lock:
             s = self.active.pop(key)
+        self.repo.end_session(s)
         self.repo.event(f"Monitoring stopped · {s['source']}")
 
-    def reserve(self, source):
+    def update(self, key, result):
+        with self.lock:
+            self.active[key].update(
+                workers=len(result["workers"]),
+                count=result["count"],
+                machines=len(result["machinery"]),
+            )
+
+    def reserve(self, source, camera="upload", threshold=0.025):
         with self.lock:
             if any(j["state"] in ("queued", "running") for j in self.jobs.values()):
                 raise ValueError("Another video is being processed.")
@@ -113,6 +134,8 @@ class Sessions:
                 "id": key,
                 "source": source,
                 "state": "queued",
+                "camera": camera,
+                "threshold": threshold,
                 "progress": 0,
                 "samples": 0,
                 "latest": None,
@@ -129,15 +152,22 @@ class Sessions:
                 job["state"] = "cancelled"
                 return
             self.model.load()
-            session = self.start(job["source"])
+            session = self.start(job["source"], job["camera"], job["threshold"])
             job["state"] = "running"
-            pipeline = Pipeline(self.model, self.repo, job["source"])
+            pipeline = Pipeline(
+                self.model,
+                self.repo,
+                job["source"],
+                session,
+                job["camera"],
+                job["threshold"],
+            )
             for frame, offset, progress in sample_video(path):
                 if job["cancel"]:
                     job["state"] = "cancelled"
                     return
                 latest = pipeline.process(frame, offset)
-                self.active[session]["workers"] = len(latest["workers"])
+                self.update(session, latest)
                 job.update(latest=latest, progress=progress, samples=job["samples"] + 1)
             if job["cancel"]:
                 job["state"] = "cancelled"

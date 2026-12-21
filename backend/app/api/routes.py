@@ -56,6 +56,7 @@ def router(repo, sessions):
             **repo.stats(days),
             workers=sum(s["workers"] for s in live),
             sessions=len(live),
+            active=live,
             cameras=cameras(),
         )
 
@@ -115,6 +116,10 @@ def router(repo, sessions):
             path, media_type="image/jpeg", headers={"Cache-Control": "no-store"}
         )
 
+    @api.get("/api/sessions")
+    def history():
+        return {"active": sessions.snapshot(), "history": repo.sessions()}
+
     @api.get("/api/cameras")
     def cameras():
         active = {s["camera"] for s in sessions.snapshot()}
@@ -140,7 +145,14 @@ def router(repo, sessions):
             raise HTTPException(404, "Camera not found.")
 
     @api.post("/api/video/analyze", status_code=202)
-    async def upload(file: UploadFile, tasks: BackgroundTasks):
+    async def upload(
+        file: UploadFile,
+        tasks: BackgroundTasks,
+        camera: ResourceId = "upload",
+        threshold: float = Query(0.025, ge=0, le=0.2),
+    ):
+        if not await run_in_threadpool(repo.valid_camera, camera):
+            raise HTTPException(404, "Unknown camera profile.")
         source = Path(file.filename or "").name.strip()
         suffix = Path(source).suffix.lower()
         if (
@@ -168,7 +180,7 @@ def router(repo, sessions):
             try:
                 while chunk := await file.read(1024 * 1024):
                     temp.write(chunk)
-                key = sessions.reserve(source)
+                key = sessions.reserve(source, camera, threshold)
             except Exception as exc:
                 path.unlink(missing_ok=True)
                 if isinstance(exc, ValueError):
@@ -188,7 +200,11 @@ def router(repo, sessions):
         return {"id": key}
 
     @api.websocket("/ws/monitor")
-    async def monitor(ws: WebSocket, camera: str | None = None):
+    async def monitor(
+        ws: WebSocket,
+        camera: ResourceId | None = None,
+        threshold: float = Query(0.025, ge=0, le=0.2),
+    ):
         if ws.headers.get("origin") and ws.headers["origin"] not in ORIGINS:
             await ws.close(code=1008)
             return
@@ -202,14 +218,18 @@ def router(repo, sessions):
                 if not saved:
                     raise ValueError("Camera no longer registered.")
                 source = saved["name"]
-            key = sessions.start(source, camera)
-            pipeline = Pipeline(model, repo, source)
+            key = await run_in_threadpool(
+                sessions.start, source, camera or "default", threshold
+            )
+            pipeline = Pipeline(
+                model, repo, source, key, camera or "default", threshold
+            )
             await ws.send_json({"ready": True, "session": key})
             while True:
                 raw = await asyncio.wait_for(ws.receive_bytes(), timeout=30)
                 frame = await run_in_threadpool(decode_frame, raw)
                 result = await run_in_threadpool(pipeline.process, frame)
-                sessions.active[key]["workers"] = len(result["workers"])
+                sessions.update(key, result)
                 await ws.send_json(result)
         except WebSocketDisconnect:
             return
@@ -228,6 +248,6 @@ def router(repo, sessions):
                 pass
         finally:
             if key:
-                sessions.stop(key)
+                await run_in_threadpool(sessions.stop, key)
 
     return api

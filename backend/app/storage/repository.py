@@ -300,3 +300,26 @@ class Repository(Zones):
             events=events,
             recent=self.search(limit=5)["items"],
         )
+
+    def start_session(self, s):
+        with self.connection() as db:
+            db.execute(
+                "INSERT INTO sessions (id,source,camera_id,started,workers,incidents) VALUES (?,?,?,?,0,0)",
+                (s["id"], s["source"], s["camera"], s["started"]),
+            )
+
+    def end_session(self, s):
+        with self.connection() as db:
+            db.execute(
+                "UPDATE sessions SET ended=?,workers=?,incidents=? WHERE id=?",
+                (now(), s["workers"], s["count"], s["id"]),
+            )
+
+    def sessions(self):
+        with self.connection() as db:
+            return [
+                dict(r)
+                for r in db.execute(
+                    "SELECT * FROM sessions ORDER BY started DESC LIMIT 50"
+                )
+            ]

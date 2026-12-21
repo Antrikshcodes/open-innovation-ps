@@ -332,3 +332,43 @@ def test_upgrade_old_database(tmp_path):
         db.execute("INSERT INTO incidents(id,status,bbox) VALUES('old','Open','null')")
     assert Repository(tmp_path).get("old")["zone_id"] is None
     assert Repository(tmp_path).get("old")["status"] == "Open"
+
+
+def test_live_context(tmp_path):
+    class Equipment(FixtureModel):
+        def predict(self, image):
+            return [
+                person,
+                helmet,
+                vest,
+                Detection("Excavator", 0.91, (126, 50, 300, 200)),
+            ]
+
+    api = TestClient(create_app(tmp_path, Equipment()))
+    zone = api.post(
+        "/api/zones",
+        json={
+            "camera_id": "default",
+            "name": "Gate",
+            "points": [[0, 0], [1, 0], [1, 1], [0, 1]],
+        },
+    ).json()
+    with api.websocket_connect("/ws/monitor?threshold=0.02") as ws:
+        key = ws.receive_json()["session"]
+        for _ in range(5):
+            ws.send_bytes(cv2.imencode(".jpg", frame)[1].tobytes())
+            result = ws.receive_json()
+        assert result["count"] == 2
+        assert result["machinery"][0]["label"] == "Excavator"
+        assert result["workers"][0]["zones"] == [zone["id"]]
+        assert api.get("/api/sessions").json()["active"][0]["count"] == 2
+        ws.send_bytes(b"end")
+        ws.receive_json()
+    record = api.get("/api/sessions").json()["history"][0]
+    assert record["ended"] and record["id"] == key and record["incidents"] == 2
+    rows = api.get("/api/incidents?session_id=" + key).json()["items"]
+    assert {r["type"] for r in rows} == {
+        "Restricted zone entry",
+        "Potential proximity risk",
+    }
+    assert all(r["evidence"] and r["worker_id"] == 1 for r in rows)
