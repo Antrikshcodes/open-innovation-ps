@@ -118,6 +118,7 @@ export async function api<T>(
   let r: Response;
   try {
     r = await fetch(API + path, {
+      credentials: "include",
       cache: "no-store",
       signal: AbortSignal.timeout(30000),
       ...options,
@@ -127,6 +128,8 @@ export async function api<T>(
       throw Error("API unavailable. Start FastAPI on " + API + " and retry.");
     throw e;
   }
+  if (r.status === 401 && path !== "/api/auth/login")
+    window.dispatchEvent(new Event("siteguard:signin"));
   if (!r.ok) {
     const d = (await r.json().catch(() => ({}))).detail;
     throw Error(

@@ -160,7 +160,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               </span>
               <div>
                 <strong>Site operator</strong>
-                <small>Local workspace</small>
+                <small>Safety workspace</small>
               </div>
               <ChevronUp size={15} />
             </Link>

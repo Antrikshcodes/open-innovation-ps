@@ -10,9 +10,11 @@ import {
 import { useSystem } from "@/components/shell";
 import { Button } from "@/components/ui/button";
 import { Heading, Badge, ErrorBox } from "@/components/common";
-import { API, message, api } from "@/lib/api";
+import type { Access } from "@/components/auth";
+import { API, message, api, useData } from "@/lib/api";
 
 export default function Settings() {
+  const { data: access } = useData<Access>("/api/auth/status");
   const { health, error, reload, interval, setRefresh } = useSystem();
   const [busy, set] = useState(false),
     [failure, fail] = useState("");
@@ -58,7 +60,10 @@ export default function Settings() {
           </div>
           <code>{API}</code>
           <div className="row">
-            Storage<strong>Local SQLite</strong>
+            Storage
+            <strong>
+              {access?.storage === "supabase" ? "Supabase" : "Local SQLite"}
+            </strong>
           </div>
           <div className="row">
             Upload limit
@@ -127,6 +132,50 @@ export default function Settings() {
           >
             Restore default
           </Button>
+        </section>
+        <section className="panel padded controls">
+          <h2>Workspace access</h2>
+          {access?.storage === "supabase" ? (
+            <>
+              <p>
+                Supabase Auth, PostgreSQL and private evidence storage are
+                active.
+              </p>
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    await api("/api/auth/logout", { method: "POST" });
+                    window.location.reload();
+                  } catch (e) {
+                    fail(message(e));
+                  }
+                }}
+              >
+                Sign out
+              </Button>
+            </>
+          ) : (
+            <>
+              <p>
+                SQLite and local evidence are active. This workspace has no
+                sign-in.
+              </p>
+              <small>
+                To enable cloud storage, apply both migrations, add the Supabase
+                URL, publishable key, server database URL and operator ID in the
+                root .env file, then set SITEGUARD_STORAGE=supabase and restart.
+              </small>
+            </>
+          )}
+          <a
+            className="more"
+            href="https://github.com/Antrikshcodes/open-innovation-ps/blob/main/docs/CLOUD.md"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Cloud setup guide ↗
+          </a>
         </section>
         <section className="panel padded controls">
           <h2>
