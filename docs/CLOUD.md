@@ -30,7 +30,7 @@ The FastAPI sign-in endpoint exchanges the password directly with Supabase Auth.
 
 All cloud database transactions switch to the authenticated role and set the verified operator identity in the transaction. Postgres RLS enforces row ownership. Private Storage uses the user JWT, with JPEGs under the operator UUID. The evidence endpoint proxies authenticated downloads. No JWT appears in an image URL. Profiles, reports, samples, sessions and reviews are separate from local data. There is no automatic import or bidirectional sync. Temporary video files and the running job queue remain on the workstation.
 
-All credentials absent keeps local operation available. A partial cloud configuration fails startup. A live cloud failure returns an error instead of silently writing into another database. To explicitly switch back, stop both services, select local mode and restart. Keep the database URL, operator ID and project keys out of logs and source control.
+Selecting Supabase with missing or partial credentials stops startup. A live cloud failure returns an error instead of silently writing into another database. To explicitly switch back, stop both services, select local mode and restart. Keep the database URL, operator ID and project keys out of logs and source control.
 
 ## Optional free-text assistant
 
