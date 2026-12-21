@@ -8,6 +8,7 @@ from app.detection.tracking import overlap
 from app.schemas import Incident
 
 MACHINES = {
+    "excavator": "Excavator",
     "excavators": "Excavator",
     "truck": "Truck",
     "dumptruck": "Dump truck",

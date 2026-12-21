@@ -9,8 +9,11 @@ from threading import Lock
 from app.config import (
     DEVICE,
     DIGEST,
+    ENGINE,
     MACHINE_CONF,
     NEGATIVE_CONF,
+    ONNX_DIGEST,
+    ONNX_WEIGHTS,
     PERSON_CONF,
     PERSON_DIGEST,
     PERSON_WEIGHTS,
@@ -59,6 +62,7 @@ class Detector:
         self.net = None
         self.people = None
         self.device = DEVICE
+        self.engine = ENGINE
         self.error = None
 
     def status(self):
@@ -73,6 +77,8 @@ class Detector:
         )
         return {
             "state": state,
+            "engine": self.engine,
+            "checkpoint": "BuildVision v0.3",
             "person_fallback": self.people is not None,
             "device": self.device,
             "error": self.error,
@@ -97,6 +103,21 @@ class Detector:
                     raise ValueError(
                         "PPE checkpoint digest mismatch. Reinstall the model."
                     )
+                if ENGINE == "opencv" or (ENGINE == "auto" and not runtime_available()):
+                    import cv2
+
+                    if (
+                        not ONNX_WEIGHTS.is_file()
+                        or sha256(ONNX_WEIGHTS.read_bytes()).hexdigest() != ONNX_DIGEST
+                    ):
+                        raise ValueError(
+                            "PPE checkpoint ONNX verification failed. Run python download_model.py."
+                        )
+                    self.net = cv2.dnn.readNetFromONNX(str(ONNX_WEIGHTS))
+                    self.device = "cpu"
+                    self.engine = "opencv"
+                    self.error = None
+                    return
                 if not runtime_available():
                     raise ValueError(
                         "PyTorch failed to start on macOS. Run the preflight check in Terminal and verify your Python environment."
@@ -123,6 +144,7 @@ class Detector:
                         raise ValueError("Checkpoint lacks the COCO person label.")
                     self.people = companion
                 self.net = model
+                self.engine = "torch"
                 self.error = None
             except Exception as exc:
                 self.error = (
@@ -138,6 +160,10 @@ class Detector:
     def predict(self, frame):
         self.load()
         with self.lock:
+            if self.engine == "opencv":
+                from app.detection.onnx import predict
+
+                return predict(self.net, frame)
             hits = self._predict(self.net, self.labels, frame)
             if self.people is not None and not any(
                 d.label == "person" and d.score >= PERSON_CONF for d in hits

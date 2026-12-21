@@ -459,6 +459,7 @@ def test_normalized_video_resolution(shape, tmp_path):
 
 def test_person_only_fallback_avoids_double_counting(monkeypatch):
     detector = Detector()
+    detector.engine = "torch"
     detector.net = object()
     detector.labels = {4: "helmet"}
     detector.people = object()
@@ -484,6 +485,7 @@ def test_native_runtime_failure_isolated(tmp_path, monkeypatch):
 
     path = tmp_path / "unit.pt"
     path.write_bytes(b"unused")
+    monkeypatch.setattr(model, "ENGINE", "torch")
     monkeypatch.setattr(model, "WEIGHTS", path)
     monkeypatch.setattr(model, "DIGEST", sha256(path.read_bytes()).hexdigest())
     monkeypatch.setattr(model, "runtime_available", lambda: False)
