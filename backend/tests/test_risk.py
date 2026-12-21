@@ -52,3 +52,15 @@ def test_zone_entries_and_loss():
     for _ in range(6):
         move(None)
     assert move(76)[0].worker_id == 2
+
+
+def test_predicted_motion_across_gap_and_reordered_detections():
+    tracker = Tracker()
+
+    def p(x):
+        return Detection("person", 0.9, (x, 10, x + 40, 120))
+
+    assert [r["track"] for r in tracker.update([p(0), p(170)])] == [1, 2]
+    assert [r["track"] for r in tracker.update([p(155), p(15)])] == [2, 1]
+    tracker.update([])
+    assert [r["track"] for r in tracker.update([p(45), p(125)])] == [1, 2]

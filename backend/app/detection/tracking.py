@@ -43,6 +43,24 @@ class Track:
     streak: dict = field(default_factory=dict)
     alerted: set = field(default_factory=set)
 
+    velocity: tuple[float, float] = (0, 0)
+
+    def affinity(self, box):
+        # Predict through short dropouts without discarding the last measured overlap.
+        step = min(self.missed + 1, 3)
+        predicted = tuple(v + self.velocity[i % 2] * step for i, v in enumerate(self.box))
+        return max(overlap(self.box, box) * 0.95, overlap(predicted, box))
+
+    def measure(self, box):
+        dt = 1 + self.missed
+        self.velocity = tuple(
+            0.7 * ((box[i] + box[i + 2]) - (self.box[i] + self.box[i + 2])) / (2 * dt)
+            + 0.3 * self.velocity[i]
+            for i in (0, 1)
+        )
+        self.missed = 0
+        self.box = box
+
     def assess(self, gear, candidates):
         positive = [d for d in candidates if d.label == gear]
         negative = [d for d in candidates if d.label == "no_" + gear]
@@ -77,7 +95,7 @@ class Tracker:
         assigned = {}
         matches = sorted(
             (
-                (overlap(tr.box, p.box), key, i)
+                (tr.affinity(p.box), key, i)
                 for key, tr in self.tracks.items()
                 for i, p in enumerate(people)
             ),
@@ -102,8 +120,7 @@ class Tracker:
                 self.tracks[self.serial] = Track(self.serial, p.box)
                 assigned[i] = self.tracks[self.serial]
             tr = assigned[i]
-            tr.missed = 0
-            tr.box = p.box
+            tr.measure(p.box)
             row = {"track": tr.id, "bbox": p.box, "confidence": p.score, "alerts": []}
             for gear in ("helmet", "vest"):
                 candidates = []
