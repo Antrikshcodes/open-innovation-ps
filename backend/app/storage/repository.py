@@ -72,6 +72,7 @@ class Repository(Zones):
             )
 
             db.executescript("""
+            CREATE INDEX IF NOT EXISTS timeline_points ON incidents(session_id,"offset",timestamp) WHERE evidence IS NOT NULL;
             CREATE INDEX IF NOT EXISTS incident_status ON incidents(status,timestamp);
             CREATE INDEX IF NOT EXISTS incident_camera ON incidents(camera_id,timestamp);
             CREATE INDEX IF NOT EXISTS review_history ON reviews(incident_id,timestamp);
@@ -349,6 +350,40 @@ class Repository(Zones):
                 "INSERT INTO events (timestamp,message) VALUES (?,?)",
                 (now(), f"Monitoring stopped · {s['source']}"),
             )
+
+    def timeline(self, key, offset=0, limit=60, open_only=False):
+        """Bounded evidence index. Client-submitted incidents cannot attach evidence."""
+        with self.connection() as db:
+            session = db.execute("SELECT * FROM sessions WHERE id=?", (key,)).fetchone()
+            if session is None:
+                return None
+            condition = " FROM incidents WHERE session_id=? AND evidence IS NOT NULL"
+            counts = db.execute(
+                """
+                SELECT count(*) AS total,
+                count(CASE WHEN status='Open' THEN 1 END) AS pending,
+                count(CASE WHEN severity='High' AND status='Open' THEN 1 END) AS high_open,
+                count(DISTINCT worker_id) AS tracks
+            """
+                + condition,
+                (key,),
+            ).fetchone()
+            if open_only:
+                condition += " AND status='Open'"
+            items = db.execute(
+                """
+                SELECT id,source,type,status,severity,timestamp,"offset",evidence,
+                worker_id,zone_name,machine,machine_id,description,confidence,bbox
+            """
+                + condition
+                + ' ORDER BY "offset",timestamp,rowid LIMIT ? OFFSET ?',
+                (key, limit, offset),
+            )
+            return {
+                "session": dict(session),
+                "summary": dict(counts),
+                "items": [unpack(r) for r in items],
+            }
 
     def sessions(self):
         with self.connection() as db:

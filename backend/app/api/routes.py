@@ -149,6 +149,17 @@ def router(repo, sessions):
     def history():
         return {"active": sessions.snapshot(), "history": repo.sessions()}
 
+    @api.get("/api/sessions/{key}/timeline")
+    def timeline(
+        key: ResourceId,
+        offset: int = Query(0, ge=0, le=2147483647),
+        limit: int = Query(60, ge=1, le=100),
+        open_only: bool = False,
+    ):
+        data = require(repo.timeline(key, offset, limit, open_only))
+        data["active"] = any(s["id"] == key for s in sessions.snapshot())
+        return data
+
     @api.get("/api/cameras")
     def cameras():
         active = {s["camera"] for s in sessions.snapshot()}
