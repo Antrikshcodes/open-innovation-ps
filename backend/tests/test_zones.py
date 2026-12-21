@@ -52,3 +52,23 @@ def test_zone_api(tmp_path):
     assert not updated["enabled"] and updated["name"] == "Trench"
     assert api.delete(key).status_code == 204
     assert api.delete(key).status_code == 404
+
+
+def test_zone_browser_preflight(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.config import ORIGINS
+    from app.main import create_app
+
+    client = TestClient(create_app(tmp_path))
+    path = "/api/zones/test"
+    headers = {
+        "Origin": ORIGINS[0],
+        "Access-Control-Request-Method": "PUT",
+        "Access-Control-Request-Headers": "content-type",
+    }
+    result = client.options(path, headers=headers)
+    assert result.status_code == 200
+    assert "PUT" in result.headers["access-control-allow-methods"]
+    headers["Origin"] = "https://untrusted.example"
+    assert client.options(path, headers=headers).status_code == 400

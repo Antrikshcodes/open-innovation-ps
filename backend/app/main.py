@@ -46,7 +46,7 @@ def create_app(root=DATA, model=None):
         CORSMiddleware,
         allow_credentials=True,
         allow_origins=ORIGINS,
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
         allow_headers=["Content-Type"],
     )
     app.add_middleware(
