@@ -9,38 +9,33 @@ bash scripts/rehearse.sh --synthetic
 bash scripts/start.sh --demo
 ```
 
-The first command needs internet. It prepares the test reel, runs the real detector against it and builds the console. The second starts a new local workspace with OpenCV CPU inference and local assistant queries. It works offline after preparation. In another terminal run `bash scripts/check.sh`. Open [the console](http://127.0.0.1:3000) and verify the **Local demo** label before sharing the screen. Use the default API URL and default sample settings.
+The first command needs internet. It prepares the test reel, runs the real detector against it and builds the console. The second starts a new local workspace with OpenCV CPU inference and local assistant queries. It works offline after preparation. In another terminal run `bash scripts/check.sh --demo`. Open [the console](http://127.0.0.1:3100) and verify the **Local demo** label before sharing the screen. Use the default sampling thresholds. The rehearsal API listens on 8100. The normal workspace uses ports 3000 and 8000.
 
 **Media choice.** The optional reel uses eight synthetic validation stills by [Simuletic](https://github.com/Simuletic/cctv-ppe-compliance-detection-dataset/tree/c196a62478bf9789d2e71fe47dff42133b4a6010) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The script resizes them, adds credit and repeats each for three seconds. Keep the attribution and companion text file. Use only for permitted noncommercial evaluation. Check event conditions before presenting. These are different scenes, so a boundary across the reel demonstrates software behavior only. The source is synthetic and the detector outputs are real.
 
 For a real walkthrough, use `bash scripts/rehearse.sh "/absolute/path/to/approved.mp4"`. Obtain permission from the site and visible participants, or choose footage licensed for the venue and intended use. Stage a walk across a marked line in a safe training area with normal protective equipment. Use separated workers, a static camera and clear head and torso views. Never create a hazard for a demo. Prefer a short H.264 MP4. The test AVI can be analyzed even when a browser cannot preview it in the zone editor.
 
-**Set the boundary first.** Open Settings and load the model. In Restricted zones choose Uploaded video. Name the zone **Training area**, select bottom center and use the grid. In “Enter coordinates by keyboard” enter the following percentages, using Add point after each pair. Save the zone and return to Overview. With real footage, draw an appropriate boundary on the matching reference frame instead.
+**Choose the correct profile.** The guided synthetic run creates a Training area in the Synthetic reel profile if that profile has no zones. Its rectangle spans 20–85% horizontally and 30–95% vertically. It checks the bottom center of each worker box. Inspect or edit it in Restricted zones. For an approved clip, draw a boundary on the actual reference frame using Uploaded video and choose the same profile during upload. Ordinary uploads use their own tracking history.
 
-| X | Y |
-| --- | --- |
-| 20 | 30 |
-| 85 | 30 |
-| 85 | 95 |
-| 20 | 95 |
-
-## The pitch
+## Three minutes with the judges
 
 | Time | Show | Suggested narration |
 | --- | --- | --- |
-| 0:00–0:15 | Overview | “A supervisor can’t watch every camera at once. SiteGuard turns visible risks into an evidence queue. A dash means we don’t have enough information yet.” |
-| 0:15–0:35 | Live monitoring → Video upload | “This labelled test reel uses synthetic stills. SiteGuard analyzes the pixels locally.” Choose `backend/data/samples/synthetic-ppe-test.avi`, keep Uploaded video and press Analyze video. |
-| 0:35–0:55 | Session summary | “Here are the helmet and vest observations across the whole clip. Unclear matches stay uncertain. Missing a detection alone never triggers a PPE alert.” |
-| 0:55–1:10 | Flagged count → Review incidents | “This alert is a detected worker inside our training boundary.” Point to the actual incident type. Never describe a zone event as missing equipment. |
-| 1:10–1:35 | Incident details | “The frame, worker box, time offset and confidence let me check the alert.” Inspect evidence, enter a review note and mark reviewed. Dismiss an incorrect finding. |
-| 1:35–1:55 | Restricted zones | “This polygon uses the bottom center of the worker box. First observation inside counts as an entry.” Explain that a projected machine gap cannot give a physical distance. |
-| 1:55–2:20 | Analytics and Reports | “These totals come from this run. Compliance counts assessed observations, including repeats.” Show the uncertain count and preview a daily report. |
-| 2:20–2:45 | Safety assistant | Choose **Summarize today’s incidents**. “This answer uses the stored records. Here’s the underlying evidence.” Follow one reference. |
-| 2:45–3:00 | Overview | “SiteGuard helps a supervisor decide which frame to inspect and record what happened next. See the Risk. Prevent the Incident.” |
+| 0:00–0:15 | Overview | “A supervisor can miss a brief entry while watching several cameras. SiteGuard gives them a queue of specific frames to check.” Point to the empty counters. |
+| 0:15–0:40 | Try synthetic reel → Run sample analysis | “These are eight labelled synthetic stills. The laptop is running detection now. We reset track history between scenes.” |
+| 0:40–1:00 | Worker detections and Session summary | “W is a temporary track. A question mark means there isn’t enough evidence. Missing a detection alone cannot create a PPE violation.” Show the actual counts. |
+| 1:00–1:30 | Open risk timeline | “Each marker is a flagged moment. Here are the exact frames and the trigger.” Pick a moment marked × if present. Step between alerts and toggle **Focus W…** to distinguish workers. Open the original evidence. |
+| 1:30–1:55 | Review alert | For a zone event show the anchor dot. “The worker was observed inside the polygon. We can’t infer the direction of travel.” Add a note, mark reviewed and choose **Open**. A review does not establish resolution. |
+| 1:55–2:20 | Analytics → Reports | “These totals come from this run. PPE compliance uses assessed observations, including repeats.” Show the uncertain count and export a daily PDF or CSV. |
+| 2:20–2:45 | Safety assistant | Choose **Summarize today’s incidents**. “This local answer uses stored records.” Follow one reference. |
+| 2:45–3:00 | Overview | “SiteGuard helps a supervisor find a frame, check why it was flagged and document a response. See the Risk. Prevent the Incident.” |
+
+The timeline shows sampled evidence. Marker spacing follows sequence, so use the printed offsets for elapsed time. A zone entry is independent of PPE. A projected machine gap cannot establish physical distance. Never claim injury prevention rates, site accuracy or a particular alert count from this reel.
 
 ## Reset and recovery
 
-- Stop both processes with Ctrl+C. Run `bash scripts/start.sh --demo` again and refresh the browser. Each launch creates a fresh directory in `backend/data/demos`. Previous runs and the ordinary workspace remain intact. Repeat zone setup. Use a new tab or refresh to clear the previous in-memory preview.
+- Stop any camera and let analysis and exports finish. Choose **Overview → Reset demo → Start fresh**. Connected demo tabs reload. Check that the incident count returns to zero. The detector stays loaded. Previous run directories remain under `backend/data/demos`. This is a workspace switch, not a privacy deletion.
+- If a tab was disconnected, refresh it. To recover after an API restart, stop both services with Ctrl+C, run `bash scripts/start.sh --demo` again and reload. If preparation was incomplete, repeat `bash scripts/rehearse.sh --synthetic` online before starting.
 - If disconnected during upload, return to Live monitoring and choose Open analysis while it is active. After completion use Incidents and filter by session. If a webcam disconnects, deliberately restart it or switch to the prepared reel.
 - If there are no alerts, inspect worker observations and the saved zone profile. Explain the actual result and use a previously rehearsed run only if explicitly identified. Never seed records or lower thresholds to promise a result.
 - For an optional webcam segment, use a consenting adult in a safe area. Select Webcam, scan, select an input, allow access, start and stop. Upload remains the primary three-minute path.
