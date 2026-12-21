@@ -3,6 +3,7 @@
 import asyncio
 from collections import deque
 from threading import Lock
+from uuid import uuid4
 
 from fastapi import WebSocket, WebSocketDisconnect
 
@@ -13,6 +14,7 @@ class Events:
     def __init__(self):
         self.lock = Lock()
         self.messages = deque(maxlen=100)
+        self.workspace = uuid4().hex
         self.sequence = 0
         self.retired = False
 
@@ -54,6 +56,7 @@ class Events:
                 await ws.send_json(
                     {
                         "type": "snapshot",
+                        "workspace": self.workspace,
                         "active": sessions.snapshot(),
                         "changes": changes,
                         "sequence": cursor,

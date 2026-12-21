@@ -92,7 +92,9 @@ def test_reset_retires_all_subscribers_and_keeps_detector(tmp_path):
             c.websocket_connect("/ws/events") as second,
         ):
             for ws in (first, second):
-                assert ws.receive_json()["type"] == "snapshot"
+                data = ws.receive_json()
+                assert data["type"] == "snapshot"
+                assert data["workspace"]
             c.post("/api/demo/reset").raise_for_status()
             for ws in (first, second):
                 with pytest.raises(WebSocketDisconnect) as closed:
@@ -101,5 +103,6 @@ def test_reset_retires_all_subscribers_and_keeps_detector(tmp_path):
                 assert closed.value.code == 4001
         with c.websocket_connect("/ws/events") as fresh:
             snapshot = fresh.receive_json()
+            assert snapshot["workspace"] != data["workspace"]
             assert snapshot["sequence"] == 0 and not snapshot["active"]
         assert demo.model is model

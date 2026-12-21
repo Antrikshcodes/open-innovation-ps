@@ -8,6 +8,7 @@ import { Button } from "./ui/button";
 type Snapshot = {
   type: "snapshot";
   sequence: number;
+  workspace: string;
   active: Active[];
   changes: { kind: "created" | "updated"; incident: Incident }[];
 };
@@ -16,6 +17,7 @@ export function Live({ reviewing }: { reviewing: boolean }) {
   const [active, set] = useState<Active[]>([]);
   const [notice, notify] = useState<Incident | null>(null);
   useEffect(() => {
+    let workspace: string | undefined;
     let retry = 0,
       wait = 900,
       hide = 0,
@@ -31,10 +33,25 @@ export function Live({ reviewing }: { reviewing: boolean }) {
         if (closed) return;
         const data: Snapshot = JSON.parse(e.data);
         if (data.type !== "snapshot") return;
+        // A sleeping tab can miss the reset close code. Never mix its old
+        // frame, history or assistant answer with a different API lifetime.
+        if (workspace && workspace !== data.workspace) {
+          window.location.replace("/");
+          return;
+        }
+        workspace = data.workspace;
         status("Connected");
         wait = 900;
         const id = JSON.stringify(data.active);
         if (previous !== id) {
+          if (previous && !data.changes.length) {
+            const before: Active[] = JSON.parse(previous);
+            if (
+              before.map((s) => s.id).join() !==
+              data.active.map((s) => s.id).join()
+            )
+              refresh();
+          }
           set(data.active);
           previous = id;
         }
