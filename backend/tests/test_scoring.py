@@ -32,7 +32,12 @@ def test_retention_requires_a_worker_and_preserves_class():
 
 
 def test_manifest_and_digest_guard(tmp_path):
-    assert len(list(media.fixtures())) == 180
+    test = list(media.fixtures())
+    validation = list(media.fixtures(validation=True))
+    assert len(test) == 180 and len(validation) == 238
+    assert not {d for p, _, d in test if p.suffix == ".jpg"} & {
+        d for p, _, d in validation if p.suffix == ".jpg"
+    }
     path = tmp_path / "test"
     path.write_bytes(b"wrong")
     with pytest.raises(ValueError, match="Checksum"):

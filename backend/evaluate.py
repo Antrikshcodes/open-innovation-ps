@@ -34,8 +34,8 @@ def attributed(hits, width, height):
                 yield Detection(item["class_name"], item["confidence"], item["bbox"])
 
 
-def images(detector):
-    entries = iter(fixtures())
+def images(detector, *, validation=False):
+    entries = iter(fixtures(validation=validation))
     score, retained = Score(), Score()
     elapsed = []
     for jpg, txt in zip(entries, entries):
@@ -80,7 +80,9 @@ def motion(detector, clip):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--videos", action="store_true", help="Evaluate temporal behavior instead")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--validation", action="store_true", help="Use RF100 validation data")
+    source.add_argument("--videos", action="store_true", help="Evaluate temporal behavior instead")
     args = parser.parse_args()
     detector = Detector()
     detector.load()
@@ -90,7 +92,8 @@ def main():
         output["motion"] = {entry[0].name: motion(detector, verify(entry))
                             for entry in fixtures(videos=True)}
     else:
-        output["boxes"] = images(detector)
+        output["split"] = "valid" if args.validation else "test"
+        output["boxes"] = images(detector, validation=args.validation)
     print(json.dumps(output, indent=2))
 
 

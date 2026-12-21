@@ -22,17 +22,20 @@ VIDEOS = [
 ]
 
 
-def fixtures(videos=False):
+def fixtures(videos=False, *, validation=False):
     if videos:
         for i, (url, digest) in enumerate(VIDEOS):
             yield ROOT / f"clip{i}.webm", url, digest
         return
-    lines = Path(__file__).with_name("rf100.sha256").read_text().splitlines()
-    if len(lines) != 90 or len(set(line.split()[0] for line in lines)) != 90:
-        raise ValueError("Expected the complete 90-image test split.")
+    split, size, manifest = (
+        ("valid", 119, "rf100-valid.sha256") if validation else ("test", 90, "rf100.sha256")
+    )
+    lines = Path(__file__).with_name(manifest).read_text().splitlines()
+    if len(lines) != size or len(set(line.split()[0] for line in lines)) != size:
+        raise ValueError(f"Expected the complete {size}-image {split} split.")
     for row in lines:
         name, jpg, txt = row.split()
-        for key, digest in [(f"test/images/{name}.jpg", jpg), (f"test/labels/{name}.txt", txt)]:
+        for key, digest in [(f"{split}/images/{name}.jpg", jpg), (f"{split}/labels/{name}.txt", txt)]:
             yield ROOT / key, BASE + key, digest
 
 
@@ -58,9 +61,11 @@ def verify(entry, download=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--videos", action="store_true", help="Use Commons videos instead of RF100")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--validation", action="store_true", help="Use RF100 validation data")
+    source.add_argument("--videos", action="store_true", help="Use Commons videos instead of RF100")
     parser.add_argument("--download", action="store_true", help="Download missing files with curl")
     args = parser.parse_args()
     with ThreadPoolExecutor(max_workers=4) as pool:
-        paths = list(pool.map(lambda item: verify(item, args.download), fixtures(args.videos)))
+        paths = list(pool.map(lambda item: verify(item, args.download), fixtures(args.videos, validation=args.validation)))
     print(f"Verified {len(paths)} files under {ROOT}")
