@@ -1,0 +1,59 @@
+"use client"
+import {useCallback,useEffect,useState} from "react"
+
+export const API=(process.env.NEXT_PUBLIC_API_URL||"http://127.0.0.1:8000").replace(/\/$/,"")
+export type Health={status:string;model:{state:"missing"|"installed"|"ready"|"error";device:string;error:string|null};upload_mb:number;sample_fps:number}
+export type Camera={id:string;device_id:string;name:string;location:string;status:string}
+export type Incident={id:string;timestamp:string;source:string;type:string;confidence:number;severity:string;status:string;description:string;evidence:string|null;offset:number|null;bbox:number[]|null}
+export type List={total:number;items:Incident[]}
+export type Stats={workers:number;sessions:number;total:number;pending:number;compliance:number|null;uncertain:number;compliant:number;violation:number;cameras:Camera[];distribution:Record<string,number>;recent:Incident[];events:{message:string;timestamp:string}[];trend:{day:string;incidents:number;compliance:number|null}[]}
+export type Match={label:string;confidence:number|null}
+export type Result={workers:{track:number;state:string;helmet:Match;vest:Match;confidence:number}[];incidents:Incident[];count:number;preview:string;offset:number|null;timestamp:string}
+export type Job={id:string;source:string;state:string;latest:Result|null;progress:number|null;samples:number;error:string|null}
+
+export function message(e:unknown){return e instanceof Error?e.message:"Unexpected error. Please retry."}
+export function dateTime(s:string){return new Date(s).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
+export const pct=(n:number)=>Math.round(n*100)+"%"
+export async function api<T>(path:string,options:RequestInit={}):Promise<T>{
+ let r:Response
+ try{r=await fetch(API+path,{cache:"no-store",signal:AbortSignal.timeout(30000),...options})}catch(e){
+ if(e instanceof TypeError)throw Error("API unavailable. Start FastAPI on "+API+" and retry.")
+ throw e}
+ if(!r.ok){const d=(await r.json().catch(()=>({}))).detail
+ throw Error(typeof d==="string"?d:d?.[0]?.msg||"Request failed ("+r.status+")")}
+ return r.status===204?undefined as T:r.json()
+}
+export function save<T>(path:string,data:unknown,method="POST"){
+ return api<T>(path,{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(data)})
+}
+export function useData<T>(path:string|null,interval=0){
+ const [state,set]=useState<{path?:string;data?:T;error?:string}>({})
+ const [key,bump]=useState(0)
+ const reload=useCallback(()=>bump(k=>k+1),[])
+ useEffect(()=>{
+ if(!path)return
+ let closed=false,timer:number
+ async function read(url:string){
+ try{const data=await api<T>(url);if(!closed)set({path:url,data})}
+ catch(e){if(!closed)set({path:url,error:message(e)})}
+ finally{if(!closed&&interval)timer=window.setTimeout(()=>read(url),interval)}
+ }
+ read(path)
+ return()=>{closed=true;clearTimeout(timer)}
+ },[key,path,interval])
+ return {...(state.path===path?state:{}),reload}
+}
+export async function discover(){
+ if(!navigator.mediaDevices?.getUserMedia)throw Error("Webcams require localhost or HTTPS and a supported browser.")
+ const stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false})
+ try{return (await navigator.mediaDevices.enumerateDevices()).filter(c=>c.kind==="videoinput"&&c.deviceId)}
+ finally{stream.getTracks().forEach(t=>t.stop())}
+}
+export function cameraError(error:unknown){
+ if(error instanceof DOMException){
+ if(error.name==="NotAllowedError")return "Camera access denied. Allow camera access for this site in browser and macOS settings."
+ if(["NotFoundError","OverconstrainedError"].includes(error.name))return "Camera unavailable. Check its connection and scan again."
+ if(error.name==="NotReadableError")return "Camera busy or disconnected. Close other camera apps and retry."
+ }
+ return message(error)
+}

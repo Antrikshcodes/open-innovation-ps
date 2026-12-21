@@ -1,0 +1,47 @@
+"use client"
+import {useEffect,useState,createContext,useContext,Suspense} from "react"
+import Link from "next/link"
+import {usePathname} from "next/navigation"
+import {LayoutDashboard,Video,TriangleAlert,Cctv,ChartNoAxesCombined,Settings2,ChevronRight,PanelLeft,CalendarDays,Bell,HardHat,ChevronUp,Server,Menu,X} from "lucide-react"
+import {Button} from "./ui/button"
+import {useData,type Health,type List} from "@/lib/api"
+import Monitor from "./monitor"
+
+const routes=[
+ {href:"/",label:"Overview",icon:LayoutDashboard},
+ {href:"/monitor",label:"Live monitoring",icon:Video},
+ {href:"/incidents",label:"Incidents",icon:TriangleAlert},
+ {href:"/cameras",label:"Cameras",icon:Cctv},
+ {href:"/analytics",label:"Analytics",icon:ChartNoAxesCombined},
+ {href:"/settings",label:"Settings",icon:Settings2}]
+const Context=createContext<{health?:Health;error?:string;reload:()=>void;interval:number;setRefresh:(value:number)=>void}>({reload:()=>{},interval:5000,setRefresh:()=>{}})
+export const useSystem=()=>useContext(Context)
+export default function Shell({children}:{children:React.ReactNode}){
+ const path=usePathname()
+ const [collapsed,collapse]=useState(false),[open,show]=useState(false),[date,setDate]=useState("")
+ const [interval,setIntervalMs]=useState(5000)
+ useEffect(()=>{
+ const refresh=()=>{setDate(new Date().toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"}))}
+ const id=window.setInterval(refresh,60000)
+ const load=window.setTimeout(()=>{refresh();setIntervalMs(Number(localStorage.getItem("refresh"))||5000)},0)
+ return()=>{clearTimeout(load);clearInterval(id)}
+ },[])
+ function setRefresh(value:number){localStorage.setItem("refresh",String(value));setIntervalMs(value)}
+ const {data:health,error,reload}=useData<Health>("/health",interval)
+ const {data:pending}=useData<List>("/api/incidents?status=Open&limit=1",interval)
+ return <Context.Provider value={{health,error,reload,interval,setRefresh}}><div className={"shell"+(collapsed?" collapsed":"")+(open?" open":"")}>
+ {open&&<button className="mobile-backdrop" onClick={()=>show(false)} aria-label="Dismiss menu"/>}
+ <aside>
+ <Link href="/" className="brand" onClick={()=>show(false)}><svg width="32" height="37" viewBox="0 0 36 40" aria-label="SiteGuard"><path fill="#ff8a32" d="M18 1 34 7v13q-1 11-16 19Q3 31 2 20V7z"/><path d="m10 19 6 6 11-13" stroke="#15191e" strokeWidth="4" fill="none"/></svg><strong>SiteGuard <b>AI</b></strong></Link>
+ <nav>{routes.map(({href,label,icon:Icon},i)=><div key={href}>{(i===0||i===3)&&<div className="nav-title">{i===0?"Workspace":"Management"}</div>}<Link title={label} href={href} aria-current={path===href?"page":undefined} onClick={()=>show(false)}><Icon size={19}/><span>{label}</span>{i===2&&!!pending?.total&&<em>{pending.total}</em>}</Link></div>)}</nav>
+ <div className="sidebar-bottom">
+ <Link href="/settings" className="server" onClick={()=>show(false)} title="System status"><Server size={17}/><span>Local server</span><i className={"dot "+(health?"green":error?"red":"")}/></Link>
+ <Link href="/settings" className="profile" onClick={()=>show(false)} title="Preferences"><span className="avatar"><HardHat size={20}/></span><div><strong>Site operator</strong><small>Local workspace</small></div><ChevronUp size={15}/></Link>
+ </div></aside>
+ <div className="content">
+ <header className="row"><div className="inline"><Button variant="ghost" size="icon" className="desktop" aria-label="Toggle sidebar" onClick={()=>collapse(!collapsed)}><PanelLeft/></Button>
+ <Button variant="ghost" size="icon" className="mobile" aria-label="Toggle menu" onClick={()=>show(!open)}>{open?<X/>:<Menu/>}</Button>
+ <span className="crumb">Workspace</span><ChevronRight className="crumb" size={14}/><strong>{routes.find(r=>r.href===path)?.label}</strong></div>
+ <div className="inline"><span className="calendar"><CalendarDays size={16}/>{date}</span><Button asChild variant="ghost" size="icon"><Link className="bell" href="/incidents?status=Open" aria-label="Open incidents" title="Open incidents"><Bell/>{!!pending?.total&&<i/>}</Link></Button></div></header>
+ <main>{children}<Suspense><Monitor visible={path==="/monitor"}/></Suspense></main></div></div></Context.Provider>
+}
