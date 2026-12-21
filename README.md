@@ -2,7 +2,20 @@
 
 **See the Risk. Prevent the Incident.**
 
-A local PPE monitoring console for Apple silicon. Select a webcam or upload site footage, inspect annotated samples, and review potential helmet and safety vest incidents with their evidence. The dashboard starts empty. All observations come from the local API.
+A safety monitoring console for Apple silicon, with local SQLite or optional Supabase persistence. Select a webcam or upload site footage, inspect annotated samples, and review potential helmet and safety vest incidents with their evidence. The dashboard starts empty. All observations come from the local API.
+
+## Phase 2
+
+Use **Restricted zones** to draw a polygon on a local clip, captured webcam frame or normalized grid. Choose the matching camera profile, enable it and set severity. The editor supports moving vertices and manual coordinate entry. Boundaries are included. An overlap alone does not trigger entry.
+
+**Live monitoring** displays temporary worker and supported machine tracks. Adjust the projected box gap before starting. The same rules run for webcams and uploaded videos. A potential proximity event requires three consecutive samples. The display never infers metres or absolute danger from a single camera. Notifications and active sessions follow the operator across pages.
+
+**Incidents** supports acknowledgment, review notes, resolution, dismissal, reopening and filtering by zone, session and worker. **Analytics** shows helmet, vest, zone and potential proximity counts by day or week. **Reports** downloads PDF or CSV for selected periods and profiles. **Safety assistant** has eight local preset questions. Add an optional OpenAI key to classify typed questions into bounded database queries. The backend computes the answers and links to records.
+
+- [Architecture and decision rules](docs/ARCHITECTURE.md)
+- [Supabase, Storage and LLM setup](docs/CLOUD.md)
+- [Demo instructions](docs/DEMO.md)
+- [API contracts](docs/API.md)
 
 ## Run on macOS
 
@@ -62,7 +75,7 @@ Open [SiteGuard](http://127.0.0.1:3000) and choose **Settings → Load and verif
 | backend/app/api | FastAPI, Pydantic validation and WebSocket lifecycle |
 | backend/app/detection | Ultralytics YOLOv8n, PyTorch MPS/CPU, person association, tracking, annotation and alert logic |
 | backend/app/services | OpenCV sampling, bounded jobs and active sessions |
-| backend/app/storage | SQLite repository, evidence files and daily aggregations |
+| backend/app/storage | SQLite and PostgreSQL repositories, Supabase Auth, evidence and RLS |
 | backend/tests | API, media, tracker and browser checks |
 
 Read the [model card and thresholds](docs/MODEL.md) and [endpoint guide](docs/API.md) before evaluating the detector. The model card labels the checkpoint MIT. Review the separate Ultralytics licensing terms before public or commercial deployment.
@@ -72,7 +85,7 @@ Read the [model card and thresholds](docs/MODEL.md) and [endpoint guide](docs/AP
 - The root `.env.example` lists settings. Default sampling is two frames per second. Use `SITEGUARD_DEVICE=cpu` if MPS gives problems or lower `SITEGUARD_SAMPLE_FPS` to 1 for less load. Restart the API after changing settings. Use one Uvicorn worker to keep a single model and session registry.
 - Browser camera permission requires localhost or HTTPS. Check browser permissions and macOS Privacy & Security → Camera. Close other camera applications if the device is busy. Re-register a device if its browser ID changes.
 - If the model is missing or its digest is invalid, rerun the installer. It downloads the pinned file and checks its SHA-256. Replacing the model requires reviewing class names and updating the code and digest.
-- Keep the default loopback binding. This local MVP has no login, access controls or automatic retention policy. Uploaded originals are temporary. Evidence JPEGs, camera IDs, filenames and reports persist in `backend/data`. Protect the directory and delete evidence according to your site's policy. A forced shutdown can leave temporary uploads behind.
+- Keep the default loopback binding. Local mode has no login. Optional Supabase mode uses password sign-in and private evidence. Neither mode has an automatic retention policy. Uploaded originals are temporary. Evidence JPEGs, camera IDs, filenames and reports persist in `backend/data`. Protect the directory and delete evidence according to your site's policy. A forced shutdown can leave temporary uploads behind.
 - The frontend reads `NEXT_PUBLIC_API_URL` from `frontend/.env.local` at build time if overridden. Add custom local frontend origins to `SITEGUARD_ORIGINS` on the API. Use a consistent browser origin for saved camera IDs.
 
 ## Verify changes
@@ -90,6 +103,10 @@ npm start
 
 The test suite uses isolated databases, generated frames and controlled detections. Its checkpoint smoke test runs only when the pinned weights are installed. The [verification workflow](.github/workflows/verify.yml) installs CPU PyTorch, downloads the checkpoint, runs those checks and exercises browser navigation, virtual camera streaming, uploads and incident review against a disposable database.
 
-## Next phase
+The CI workflow also creates a disposable PostgreSQL cluster to check both migrations and application row isolation. The test uses stand-ins for Supabase-specific Auth and Storage schema objects. Auth and Storage HTTP calls and LLM intent responses use controlled test transports. Live provider access requires project configuration.
 
-Validate on labelled construction footage, calibrate thresholds and compare tracking approaches. Add authenticated site roles, retention policies, private Supabase storage and longer-lived job recovery. This phase supports browser webcams and sampled previews. RTSP ingestion, calibrated site-specific accuracy and full annotated video export remain future work.
+## Known limits and next phase
+
+This version runs one API process on a trusted workstation. Cloud mode is restricted to a single configured operator. Camera profiles refer to browser devices, with no RTSP support. The latest annotated samples and incident evidence are available. There is no full-length rendered video download. Default sampling can miss brief events. Tracking IDs can switch or expire. Use matched camera framing for every zone.
+
+Next, benchmark CPU and MPS with labelled, consented construction videos. Establish false-alert and recall targets, validate the two cloud integrations in a staging project, and add team roles, evidence retention, camera calibration and durable job recovery before broader use.

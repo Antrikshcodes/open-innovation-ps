@@ -20,6 +20,14 @@ Allow five minutes after setup. Use a short, consented training video and a came
 | 2:00 | Open Incidents and filter by source | Inspect the annotated sample and clip offset. If an alert is present, mark it reviewed or dismiss an incorrect detection. |
 | 2:40 | Compare dashboard and analytics | Explain why a sustained episode yields a single report per item, while compliance reflects worker samples. |
 
+## Phase 2 walkthrough
+
+1. In **Restricted zones**, choose Uploaded video, open the same clip locally and scrub to a representative frame. Click corners around the area being monitored, give it a name and set severity. Choose bottom center for the worker reference. Save. Edit a vertex and check that changes survive a reload.
+2. In **Live monitoring → Video upload**, select Uploaded video and analyze the same file. Select an appropriate gap threshold before starting. A tracked worker whose reference point is inside the enabled zone produces a review event. A truck near a worker in the image can produce a separate potential proximity event. The model has no forklift or crane class.
+3. In **Incidents**, filter by zone or session. Open an incident, follow related worker records, acknowledge it, add a note and resolve it with a short description. Use only genuine review decisions.
+4. In **Analytics**, switch between day and week buckets. Open **Reports**, choose a day, week or specific camera or zone, and download both formats. Explain that evidence links require access to the same workstation.
+5. In **Safety assistant**, choose the daily summary and open an incident reference. The preset path needs no provider key. If an LLM key is configured, ask a supported free-text question about the last week.
+
 ## When results look unexpected
 
 - **No alert** can mean an item is visible, the model cannot tell, or the negative evidence did not persist. Examine worker states and confidence. Do not insert synthetic records to fill an empty dashboard.
