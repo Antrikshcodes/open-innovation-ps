@@ -91,6 +91,8 @@ class Pipeline:
         for person in people:
             for gear in person["alerts"]:
                 hit = person[gear]
+                cue = "no-hardhat" if gear == "helmet" else "no-safety vest"
+                scores = ", ".join(f"{score:.1%}" for score in hit["trigger_scores"])
                 incident = Incident(
                     type=hit["label"],
                     **context,
@@ -98,7 +100,12 @@ class Pipeline:
                     confidence=hit["confidence"],
                     severity="High" if gear == "helmet" else "Medium",
                     bbox=person["bbox"],
-                    description=f"Explicit negative PPE class across three samples on track {person['track']}. Review the evidence before acting.",
+                    description=(
+                        f"Model classified {cue} on track W{person['track']} over three "
+                        f"consecutive samples ({scores}, oldest first). "
+                        "Confidence and image refer to the last sample. "
+                        "Review visibility and site rules before acting."
+                    ),
                 )
                 incidents.append(
                     self.repo.add(incident, image, observed_at=observed_at)

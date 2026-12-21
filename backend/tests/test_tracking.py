@@ -31,6 +31,14 @@ def test_track_collision_does_not_transfer_pending_violation():
     assert not row["alerts"] and row["state"] == "uncertain"
 
 
+def test_trigger_keeps_only_uninterrupted_samples():
+    tracker = Tracker()
+    for score in (0.93, 0.95, 0.51, 0.79, 0.82, 0.73):
+        row = tracker.update([person(0), Detection("no_vest", score, (15, 60, 85, 145))])[0]
+    assert row["alerts"] == ["vest"]
+    assert row["vest"]["trigger_scores"] == [0.79, 0.82, 0.73]
+
+
 def test_uncertain_reasons_reset_confirmation():
     tracker = Tracker()
     valid = Detection("no_helmet", 0.87, (30, 14, 64, 32))

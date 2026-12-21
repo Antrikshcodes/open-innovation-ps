@@ -192,6 +192,9 @@ def test_upload(client, tmp_path, monkeypatch):
     assert summary["compliance"] == 0 and summary["uncertain"] == 2
     assert summary["total"] == summary["pending"] == 1
     row = summary["recent"][0]
+    assert row["worker_id"] == 1 and row["confidence"] == missing.score
+    assert "no-hardhat on track W1" in row["description"]
+    assert "81.0%, 81.0%, 81.0%" in row["description"]
     assert row["bbox"] == list(person.box) and row["offset"] == 1
     assert decode_frame(client.get(row["evidence"]).content).any()
     assert not list(tmp_path.glob("upload-*"))

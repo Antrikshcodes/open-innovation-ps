@@ -50,6 +50,7 @@ class Track:
     box: Box
     missed: int = 0
     streak: dict = field(default_factory=dict)
+    recent: dict = field(default_factory=dict)
     alerted: set = field(default_factory=set)
 
     velocity: tuple[float, float] = (0, 0)
@@ -77,13 +78,11 @@ class Track:
         negative = [d for d in candidates if d.label == "no_" + gear]
         result = {"label": "Uncertain detection", "confidence": None, "bbox": None}
         sign = 0
-        if reason:
-            pass
-        elif positive and negative:
+        if not reason and positive and negative:
             reason = "Conflicting cues"
-        elif not candidates:
+        elif not reason and not candidates:
             reason = "No matching cue"
-        else:
+        elif not reason:
             reason = "Below confidence threshold"
             best = max(candidates, key=lambda d: d.score)
             if best.score >= (PPE_CONF if positive else NEGATIVE_CONF):
@@ -96,11 +95,14 @@ class Track:
                 )
         old = self.streak.get(gear, 0)
         self.streak[gear] = old + sign if old * sign > 0 else sign
+        history = self.recent.get(gear, []) if old * sign > 0 else []
+        self.recent[gear] = (history + [result["confidence"]])[-3:] if sign else []
         if self.streak[gear] >= 3:
             self.alerted.discard(gear)
         alert = self.streak[gear] <= -3 and gear not in self.alerted
         if alert:
             self.alerted.add(gear)
+            result["trigger_scores"] = self.recent[gear].copy()
         result.update(reason=reason, samples=min(3, abs(self.streak[gear])))
         return result, alert
 
