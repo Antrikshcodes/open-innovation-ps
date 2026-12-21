@@ -1,10 +1,14 @@
 """Session-local, one-to-one IoU matching and conservative PPE attribution."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from app.schemas import Box
 
-from .model import Detection
+if TYPE_CHECKING:
+    from .model import Detection
 
 
 def overlap(a, b):

@@ -4,6 +4,7 @@ from hashlib import sha256
 from threading import Lock
 
 from app.config import DEVICE, DIGEST, WEIGHTS
+from app.detection.risk import MACHINES
 from app.schemas import Box
 
 LABELS = {
@@ -61,7 +62,7 @@ class Detector:
                     self.device = "mps" if torch.backends.mps.is_available() else "cpu"
                 model = YOLO(str(WEIGHTS), task="detect")
                 self.labels = {
-                    idx: LABELS.get(re.sub("[^a-z]", "", name.lower()))
+                    idx: (LABELS | MACHINES).get(re.sub("[^a-z]", "", name.lower()))
                     for idx, name in model.names.items()
                 }
                 if not set(LABELS.values()) <= set(self.labels.values()):
