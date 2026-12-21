@@ -87,7 +87,10 @@ Use 7 days by default, 1 for today or daily, 30 for a month. helmet, vest, proxi
 
 
 def answer(repo, request):
-    intent = classify(request.question)
+    return facts(repo, classify(request.question))
+
+
+def facts(repo, intent: Intent):
     days, topic = intent.days, intent.topic
     if topic == "unsupported":
         return {

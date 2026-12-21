@@ -22,7 +22,7 @@ from app.config import FPS, LIMIT, ORIGINS
 from app.detection.pipeline import Pipeline
 from app.schemas import Camera, Incident, Kind, ResourceId, Review, Severity, Status
 from app.services.analytics import aggregate, period
-from app.services.assistant import Question, answer
+from app.services.assistant import Intent, Question, answer, facts
 from app.services.media import SUFFIXES, decode_frame, video_header
 
 
@@ -45,6 +45,10 @@ def router(repo, sessions):
             "upload_mb": LIMIT // 1048576,
             "sample_fps": FPS,
         }
+
+    @api.post("/api/assistant/facts")
+    def quick_query(body: Intent):
+        return facts(repo, body)
 
     @api.post("/api/assistant")
     def assistant(body: Question):

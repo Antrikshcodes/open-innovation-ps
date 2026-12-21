@@ -77,3 +77,15 @@ def test_assistant(tmp_path, monkeypatch, topic):
     else:
         assert result.json()["references"][0]["id"] == item["id"]
     assert "test-only" not in result.text
+
+
+def test_local_questions_without_provider(tmp_path, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    api = TestClient(create_app(tmp_path))
+    path = "/api/assistant/facts"
+    assert api.post(path, json={"topic": "arbitrary", "days": 7}).status_code == 422
+    assert api.post(path, json={"topic": "summary", "days": 10}).status_code == 422
+    assert (
+        "No non-dismissed"
+        in api.post(path, json={"topic": "summary", "days": 1}).json()["answer"]
+    )
