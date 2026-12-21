@@ -285,7 +285,11 @@ export default function Monitor({ visible }: { visible: boolean }) {
           );
       };
     } catch (e) {
-      if (!signal.aborted) finish("Failed", cameraError(e));
+      if (!signal.aborted)
+        finish(
+          stream.current ? "Failed" : "Camera unavailable",
+          cameraError(e),
+        );
     }
   }
   const { data: current } = useData<
@@ -301,7 +305,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
     job.current = id;
     if (cancelling.current) await cancelVideo(id, signal);
     if (signal.aborted) return;
-    phaseSet(cancelling.current ? "Cancelling" : "Analyzing");
+    phaseSet(cancelling.current ? "Cancelling" : "Queued");
     async function poll() {
       try {
         const data = await api<Job>("/api/video/" + id + "?after=" + samples, {
@@ -309,7 +313,13 @@ export default function Monitor({ visible }: { visible: boolean }) {
         });
         if (signal.aborted) return;
         errors = 0;
-        phaseSet(cancelling.current ? "Cancelling" : "Analyzing");
+        phaseSet(
+          cancelling.current
+            ? "Cancelling"
+            : data.state === "queued"
+              ? "Queued"
+              : "Processing",
+        );
         samples = data.samples;
         setProgress(data.progress);
         summarize(data.summary);
@@ -419,7 +429,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
             }
           >
             <Video size={16} />
-            {running === "camera" ? "Camera in use" : "Analyzing video"} ·{" "}
+            {running === "camera" ? "Camera in use" : phase} ·{" "}
             {result?.count ?? 0} incidents
           </Link>
           <Button size="sm" variant="outline" onClick={stop}>

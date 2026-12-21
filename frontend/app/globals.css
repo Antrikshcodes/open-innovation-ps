@@ -268,7 +268,8 @@ label {
 .badge.medium,
 .badge.missing,
 .badge.connecting,
-.badge.analyzing {
+.badge.processing,
+.badge.queued {
   color: #bc560e;
   background: #fff0e2;
 }
