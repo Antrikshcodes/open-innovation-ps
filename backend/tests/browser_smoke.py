@@ -38,7 +38,7 @@ def check():
         page.get_by_label("Camera name").fill("Test input")
         page.get_by_label("Site location").fill("Isolated test")
         page.get_by_role("button", name="Scan for cameras").click()
-        page.get_by_label("Video input").select_option(index=1)
+        page.get_by_role("dialog").get_by_label("Video input").select_option(index=1)
         page.get_by_role("button", name="Save camera").click()
         expect(page.get_by_text("Test input", exact=True)).to_be_visible()
         page.get_by_role("link", name="Monitor", exact=True).click()
