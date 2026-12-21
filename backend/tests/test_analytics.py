@@ -1,0 +1,30 @@
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+
+record = {
+    "type": "Restricted zone entry",
+    "severity": "High",
+    "zone_id": "gate",
+    "zone_name": "Gate",
+    "source": "Trial",
+    "camera_id": "default",
+    "confidence": 0.85,
+    "description": "review",
+}
+
+
+def test_summary(tmp_path):
+    c = TestClient(create_app(tmp_path))
+    assert c.get("/api/analytics?days=0").status_code == 422
+    assert c.get("/api/analytics?end=2999-01-01").status_code == 422
+    assert c.get("/api/analytics").json()["total"] == 0
+    for status in ("Open", "Reviewed", "Dismissed"):
+        r = c.post("/api/incidents", json=record).json()
+        c.patch("/api/incidents/" + r["id"], json={"status": status})
+    stats = c.get("/api/analytics?days=14").json()
+    assert len(stats["daily"]) == 14 and stats["daily"][-1]["zones"] == 2
+    assert stats["weekly"][-1]["total"] == 2
+    assert stats["total"] == 2 and stats["dismissed"] == 1 and stats["reviewed"] == 1
+    assert stats["cameras"] == {"Browser webcam": 2}
+    assert c.get("/api/analytics?zone_id=other").json()["total"] == 0

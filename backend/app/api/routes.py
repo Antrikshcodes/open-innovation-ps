@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import sqlite3
+from datetime import date
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -19,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from app.config import FPS, LIMIT, ORIGINS
 from app.detection.pipeline import Pipeline
 from app.schemas import Camera, Incident, Kind, ResourceId, Review, Severity, Status
+from app.services.analytics import aggregate, period
 from app.services.media import SUFFIXES, decode_frame, video_header
 
 
@@ -48,6 +50,15 @@ def router(repo, sessions):
         except ValueError as exc:
             raise HTTPException(503, str(exc)) from exc
         return health()
+
+    @api.get("/api/analytics")
+    def analytics(
+        days: int = Query(7, ge=1, le=90),
+        end: date | None = None,
+        camera_id: ResourceId | None = None,
+        zone_id: ResourceId | None = None,
+    ):
+        return aggregate(repo, *period(days, end), camera_id, zone_id)[0]
 
     @api.get("/api/dashboard/stats")
     def stats(days: int = Query(7, ge=1, le=90)):

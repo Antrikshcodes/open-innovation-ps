@@ -323,3 +323,18 @@ class Repository(Zones):
                     "SELECT * FROM sessions ORDER BY started DESC LIMIT 50"
                 )
             ]
+
+    def records(self, start, until, camera=None, zone=None):
+        query = "SELECT * FROM incidents WHERE timestamp>=? AND timestamp<?"
+        args = [start, until]
+        if camera:
+            query += " AND camera_id=?"
+            args.append(camera)
+        if zone:
+            query += " AND zone_id=?"
+            args.append(zone)
+        with self.connection() as db:
+            return [
+                unpack(r)
+                for r in db.execute(query + " ORDER BY timestamp DESC,rowid DESC", args)
+            ]
