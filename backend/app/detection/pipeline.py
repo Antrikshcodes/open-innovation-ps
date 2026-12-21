@@ -92,6 +92,7 @@ class Pipeline:
         self.count = 0
 
     def process(self, frame, offset=None):
+        observed_at = now()
         h, w = frame.shape[:2]
         scale = min(1, 1280 / max(w, h))
         if scale < 1:
@@ -127,7 +128,9 @@ class Pipeline:
         if not ok:
             raise ValueError("Unable to encode frame.")
         image = encoded.tobytes()
-        incidents = [self.repo.add(event, image) for event in events]
+        incidents = [
+            self.repo.add(event, image, observed_at=observed_at) for event in events
+        ]
         for person in people:
             for gear in person["alerts"]:
                 hit = person[gear]
@@ -140,7 +143,9 @@ class Pipeline:
                     bbox=person["bbox"],
                     description=f"Explicit negative PPE class across three samples on track {person['track']}. Review the evidence before acting.",
                 )
-                incidents.append(self.repo.add(incident, image))
+                incidents.append(
+                    self.repo.add(incident, image, observed_at=observed_at)
+                )
         self.count += len(incidents)
         self.repo.observe(
             *(
@@ -149,7 +154,7 @@ class Pipeline:
             )
         )
         return {
-            "timestamp": now(),
+            "timestamp": observed_at,
             "offset": offset,
             "width": frame.shape[1],
             "height": frame.shape[0],

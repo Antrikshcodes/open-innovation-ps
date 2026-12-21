@@ -100,11 +100,11 @@ class Repository(Zones):
     def discard_image(self, key):
         (self.root / f"{key}.jpg").unlink(missing_ok=True)
 
-    def add(self, item: Incident, image: bytes | None = None):
+    def add(self, item: Incident, image: bytes | None = None, *, observed_at=None):
         key = uuid4().hex
         entry = dict(
             id=key,
-            timestamp=now(),
+            timestamp=observed_at or now(),
             **item.model_dump(),
             status="Open",
             evidence=None,

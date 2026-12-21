@@ -105,6 +105,11 @@ def test_cameras_and_socket(client):
         for _ in range(5):
             ws.send_bytes(cv2.imencode(".jpg", frame)[1].tobytes())
             response = ws.receive_json()
+            if response["incidents"]:
+                assert all(
+                    r["timestamp"] == response["timestamp"]
+                    for r in response["incidents"]
+                )
         assert response["count"] == 1
         assert response["workers"][0]["state"] == "violation"
         assert client.get("/api/dashboard/stats").json()["workers"] == 1
