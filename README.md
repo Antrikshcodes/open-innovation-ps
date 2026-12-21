@@ -16,7 +16,7 @@ A supervisor reviewing long recordings must find the few frames that deserve att
 
 ![SiteGuard safety overview showing the empty monitoring station, camera status, review queue and trends](docs/screens/overview-1440.png)
 
-[Mobile overview at 390 px](docs/screens/overview-390.png) · Captured with Playwright before any camera or incident was added.
+[Mobile overview at 390 px](docs/screens/overview-390.png) · These are Chromium captures of the isolated demo before adding any cameras or incidents. The permanent Demo indicator remains visible on mobile.
 
 ## Features
 
