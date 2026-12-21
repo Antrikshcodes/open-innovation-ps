@@ -1,6 +1,10 @@
 """Measure detector boxes separately from temporal decisions."""
 
+import argparse
 import json
+from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import platform
 import statistics
 from time import perf_counter
@@ -9,7 +13,10 @@ import cv2
 
 from app.config import NEGATIVE_CONF, PERSON_CONF, PPE_CONF, REVISION
 from app.detection.model import Detector
-from app.detection.pipeline import preview
+from app.detection.pipeline import Pipeline, preview
+from app.config import FPS
+from app.services.media import sample_video
+from app.storage.repository import Repository
 from evaluation.media import fixtures, verify
 from evaluation.scoring import Score, targets
 
@@ -35,12 +42,44 @@ def images(detector):
                 median_ms=statistics.median(elapsed), **score.report())
 
 
+def motion(detector, clip):
+    hits, cues, states, reasons, incidents = (Counter() for _ in range(5))
+    samples = 0
+    with TemporaryDirectory() as directory:
+        pipeline = Pipeline(detector, Repository(Path(directory)), clip.name)
+        start = perf_counter()
+        for frame, offset, _ in sample_video(clip):
+            result = pipeline.process(frame, offset)
+            samples += 1
+            hits.update(d["label"] for d in result["detections"])
+            for worker in result["workers"]:
+                states[worker["state"]] += 1
+                for gear in ("helmet", "vest"):
+                    cue = worker[gear]
+                    if cue["reason"]:
+                        reasons[cue["reason"]] += 1
+                    else:
+                        cues[cue["label"]] += 1
+            incidents.update(event["type"] for event in result["incidents"])
+        elapsed = perf_counter() - start
+        return dict(samples=samples, target_hz=FPS, elapsed_seconds=elapsed,
+                    tracks=pipeline.tracker.serial, decoded=hits, assigned=cues,
+                    withheld=reasons, observations=states, incidents=incidents)
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--videos", action="store_true", help="Evaluate temporal behavior instead")
+    args = parser.parse_args()
     detector = Detector()
     detector.load()
     output = dict(host=platform.platform(), opencv=cv2.__version__,
                   revision=REVISION, model=detector.status())
-    output["boxes"] = images(detector)
+    if args.videos:
+        output["motion"] = {entry[0].name: motion(detector, verify(entry))
+                            for entry in fixtures(videos=True)}
+    else:
+        output["boxes"] = images(detector)
     print(json.dumps(output, indent=2))
 
 
