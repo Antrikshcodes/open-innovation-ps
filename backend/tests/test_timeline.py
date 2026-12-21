@@ -22,9 +22,12 @@ def test_chronological_evidence_and_review_counts(tmp_path):
         description="Check gate",
         zone_name="Gate",
     )
-    add = lambda key, t: repo.add(
-        base.model_copy(update={"session_id": key, "offset": t}), b"jpeg"
-    )
+
+    def add(key, t):
+        return repo.add(
+            base.model_copy(update={"session_id": key, "offset": t}), b"jpeg"
+        )
+
     last = add("clip", 42)
     add("other", 2)
     first = add("clip", 0)

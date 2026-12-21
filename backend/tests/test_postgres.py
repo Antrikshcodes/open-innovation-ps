@@ -80,6 +80,23 @@ def test_cloud_sql(tmp_path):
         assert b.review(r["id"], "Dismissed") is None
         assert a.search("north")["total"] == 1
         assert a.review(r["id"], "Reviewed")["reviews"][0]["status"] == "Reviewed"
+        from app.storage.repository import now
+
+        a.start_session(
+            {"id": "shift", "camera": "default", "source": "North", "started": now()}
+        )
+        with a.connection() as db:
+            db.execute(
+                "UPDATE incidents SET session_id=?,evidence=? WHERE id=?",
+                ("shift", "/api/incidents/test/evidence", r["id"]),
+            )
+        timeline = a.timeline("shift")
+        assert timeline["items"][0]["id"] == r["id"]
+        assert (
+            timeline["summary"]["pending"] == 0
+            and not a.timeline("shift", open_only=True)["items"]
+        )
+        assert b.timeline("shift") is None
         a.observe(2, 1, 0)
         a.observe(1, 0, 1)
         assert a.stats(7)["compliance"] == 75
