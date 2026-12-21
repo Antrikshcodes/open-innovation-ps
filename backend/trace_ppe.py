@@ -43,7 +43,7 @@ def trace(path):
         samples += 1
         hits = predict(probe, frame)
         decoded.update(hit.label for hit in hits)
-        for worker in tracker.update(hits):
+        for worker in tracker.update(hits, frame.shape[1::-1]):
             states[worker["state"]] += 1
             alerts.update(worker["alerts"])
             for gear in ("helmet", "vest"):

@@ -29,3 +29,25 @@ def test_track_collision_does_not_transfer_pending_violation():
     # The two people merge to one box, equally close to either track.
     row = tracker.update([person(30), cue])[0]
     assert not row["alerts"] and row["state"] == "uncertain"
+
+
+def test_uncertain_reasons_reset_confirmation():
+    tracker = Tracker()
+    valid = Detection("no_helmet", 0.87, (30, 14, 64, 32))
+
+    def helmet(*hits):
+        return tracker.update([person(0), *hits], (250, 250))[0]["helmet"]
+
+    for other, reason in [
+        (Detection("no_helmet", 0.85, (0, 15, 30, 35)), "Cropped view"),
+        (Detection("no_helmet", 0.85, (40, 15, 45, 30)), "Too little detail"),
+        (Detection("no_helmet", 0.90, (68, 15, 130, 35)), "No matching cue"),
+        (Detection("no_helmet", 0.50, valid.box), "Below confidence threshold"),
+    ]:
+        assert helmet(valid)["samples"] == 1
+        assert helmet(valid)["samples"] == 2
+        result = helmet(other)
+        assert result["reason"] == reason and not result["samples"]
+        assert result["confidence"] is None and result["bbox"] is None
+    assert helmet(valid, Detection("helmet", 0.5, valid.box))["reason"] == "Conflicting cues"
+    assert helmet(valid, person(25))["reason"] == "Overlapping workers"

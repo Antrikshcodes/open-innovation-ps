@@ -53,7 +53,7 @@ class Pipeline:
                          for v, limit, size in zip(box, (w, h, w, h), (pw, ph, pw, ph)))
 
         hits = self.model.predict(frame)
-        people = self.tracker.update(hits)
+        people = self.tracker.update(hits, (pw, ph))
         zones = [z for z in self.repo.zones(self.camera_id) if z["enabled"]]
         machines = self.risk.machines(hits)
         context = {

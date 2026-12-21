@@ -19,6 +19,13 @@ def overlap(a, b):
     return area / ((r - x) * (d - y) + (R - X) * (D - Y) - area)
 
 
+def coverage(p, item):
+    l, t, r, b = item.box
+    x, y, right, bottom = p.box
+    area = max(0, min(r, right) - max(x, l)) * max(0, min(b, bottom) - max(y, t))
+    return area / ((r - l) * (b - t))
+
+
 def belongs(p: Detection, item: Detection, gear):
     x, y, r, b = p.box
     l, t, right, bottom = item.box
@@ -27,6 +34,7 @@ def belongs(p: Detection, item: Detection, gear):
     # A torso-sized box may cover the whole worker. A head must be local.
     return (
         x <= cx <= r
+        and coverage(p, item) >= 0.60
         and (right - l) <= (r - x) * 1.1
         and (
             (-0.06 <= relative <= 0.32 and (bottom - t) <= (b - y) * 0.43)
@@ -64,14 +72,22 @@ class Track:
         self.missed = 0
         self.box = box
 
-    def assess(self, gear, candidates):
+    def assess(self, gear, candidates, reason=None):
         positive = [d for d in candidates if d.label == gear]
         negative = [d for d in candidates if d.label == "no_" + gear]
         result = {"label": "Uncertain detection", "confidence": None, "bbox": None}
         sign = 0
-        if bool(positive) != bool(negative):
+        if reason:
+            pass
+        elif positive and negative:
+            reason = "Conflicting cues"
+        elif not candidates:
+            reason = "No matching cue"
+        else:
+            reason = "Below confidence threshold"
             best = max(candidates, key=lambda d: d.score)
             if best.score >= (PPE_CONF if positive else NEGATIVE_CONF):
+                reason = None
                 sign = 1 if positive else -1
                 result.update(
                     label=gear.title() + (" detected" if positive else " not detected"),
@@ -85,6 +101,7 @@ class Track:
         alert = self.streak[gear] <= -3 and gear not in self.alerted
         if alert:
             self.alerted.add(gear)
+        result.update(reason=reason, samples=min(3, abs(self.streak[gear])))
         return result, alert
 
 
@@ -93,7 +110,8 @@ class Tracker:
         self.tracks = {}
         self.serial = 0
 
-    def update(self, detections):
+    def update(self, detections, frame_size=None):
+        detections = list(detections)
         # A repeated box cannot create a second episode. Keep distinct silhouettes.
         people = []
         candidates = sorted(
@@ -148,16 +166,25 @@ class Tracker:
             row = {"track": tr.id, "bbox": p.box, "confidence": p.score, "alerts": []}
             for gear in ("helmet", "vest"):
                 candidates = []
-                ambiguous = False
+                reason = None
                 for hit in detections:
                     if hit.label not in (gear, "no_" + gear) or not belongs(
                         p, hit, gear
                     ):
                         continue
-                    if sum(belongs(other, hit, gear) for other in people) != 1:
-                        ambiguous = True
+                    if any(other is not p and coverage(other, hit) >= 0.60 for other in people):
+                        reason = "Overlapping workers"
+                    if frame_size and hit.label.startswith("no_"):
+                        width, height = frame_size
+                        x, y, r, b = hit.box
+                        if min(x, y, width - r, height - b) <= 1 or (
+                            gear == "helmet" and p.box[1] <= 1
+                        ):
+                            reason = "Cropped view"
+                        elif min(r - x, b - y) < 8:
+                            reason = "Too little detail"
                     candidates.append(hit)
-                row[gear], alert = tr.assess(gear, [] if ambiguous else candidates)
+                row[gear], alert = tr.assess(gear, candidates, reason)
                 if alert:
                     row["alerts"].append(gear)
             if any(tr.streak[g] <= -3 for g in ("helmet", "vest")):
