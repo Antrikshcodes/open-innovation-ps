@@ -1,0 +1,70 @@
+import httpx
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from app.storage.cloud import Gate, Settings, Supabase, auth_routes
+
+
+def test_supabase_auth_and_storage():
+    cloud = Supabase(
+        Settings("https://example.supabase.co", "test", "unused", "account")
+    )
+
+    def handler(request):
+        if request.url.path.startswith("/auth/"):
+            return httpx.Response(
+                200,
+                json={
+                    "user": {"id": "account"},
+                    "expires_in": 3600,
+                    "access_token": "private",
+                },
+            )
+        assert request.headers["Authorization"] == "Bearer private"
+        assert request.url.path.endswith("/siteguard-evidence/account/sample.jpg")
+        return httpx.Response(200, content=b"jpeg")
+
+    cloud.client = httpx.Client(
+        base_url=cloud.config.url, transport=httpx.MockTransport(handler)
+    )
+    app = FastAPI()
+    app.add_middleware(Gate, cloud=cloud)
+    app.include_router(auth_routes(cloud))
+
+    @app.get("/protected")
+    def protected():
+        return {"data": cloud.evidence("sample", "GET").decode()}
+
+    c = TestClient(app)
+    assert c.get("/protected").status_code == 401
+    with pytest.raises(WebSocketDisconnect), c.websocket_connect("/ws/events"):
+        pass
+    response = c.post(
+        "/api/auth/login", json={"email": "user@example.com", "password": "test"}
+    )
+    assert response.status_code == 200 and "private" not in response.text
+    assert "HttpOnly" in response.headers["set-cookie"]
+    assert c.get("/protected").json() == {"data": "jpeg"}
+    assert (
+        c.get("/protected", headers={"origin": "https://unknown.example"}).status_code
+        == 403
+    )
+    c.post("/api/auth/logout")
+    assert c.get("/protected").status_code == 401
+
+
+def test_missing_and_partial_config(monkeypatch):
+    for name in (
+        "SUPABASE_URL",
+        "SUPABASE_DB_URL",
+        "SUPABASE_PUBLISHABLE_KEY",
+        "SITEGUARD_OPERATOR_ID",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("SITEGUARD_STORAGE", "supabase")
+    assert Settings.load() is None
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    with pytest.raises(RuntimeError):
+        Settings.load()
