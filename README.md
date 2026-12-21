@@ -12,7 +12,9 @@ SiteGuard analyzes construction footage on a local workstation. Its **Risk timel
 
 [Measured results and reproduction commands](docs/cv-evaluation.md) · [MVP acceptance](docs/mvp-acceptance-report.md) · [Setup and 14-class audit](docs/model-setup.md) · [Worker matching](docs/ppe-detection-method.md) · [Why the original reel triggered only zones](docs/cv-gap-analysis.md)
 
-On 90 labeled RF100 test images, the CPU detector matched 200 of 214 people, 163 of 195 helmets and 101 of 129 vests at IoU ≥ 0.50. It missed 17 of 24 no-helmet labels and 35 of 61 no-vest labels. Worker matching further reduces recall. These are box measurements. Neither real construction video produced a confirmed PPE episode. An interview triggered two contextually inappropriate alerts.
+On 90 labeled RF100 test images, the CPU detector matched 200 of 214 people, 163 of 195 helmets and 101 of 129 vests at IoU ≥ 0.50. It missed 17 of 24 no-helmet labels and 35 of 61 no-vest labels. Worker matching further reduces recall. These are box measurements. None of the six work-site clips produced a confirmed PPE episode. An interview triggered two contextually inappropriate alerts.
+
+**Optional second pass for uploads.** Choose **Video upload → PPE analysis → Recheck upper body**. The same model inspects unresolved PPE on up to two people per sample. On the test split after worker attribution, it recovered one additional no-helmet and one additional no-vest box, with one additional false no-vest cue. It also recovered helmet evidence on a ladder worker. It still missed a sustained no-vest case. See the [model comparison](docs/ppe-comparison.md) and [labeled video evaluation](docs/worksite-video-evaluation.md) for results, limitations and reproduction commands.
 
 **For a supervised demo**, inspect the evidence and the rules that apply to each scene. A quiet dashboard cannot establish that everyone is wearing PPE. After setup, run `(cd frontend && npm run build)` then `bash scripts/start.sh --demo` for a fresh [upload workspace](http://127.0.0.1:3100/monitor?mode=upload) using OpenCV CPU.
 

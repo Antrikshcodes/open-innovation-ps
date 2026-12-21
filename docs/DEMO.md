@@ -19,6 +19,12 @@ For a real walkthrough, use `bash scripts/rehearse.sh "/absolute/path/to/approve
 
 **Choose the correct profile.** The guided synthetic run creates a Training area in the Synthetic reel profile if that profile has no zones. Its rectangle spans 20–85% horizontally and 30–95% vertically. It checks the bottom center of each worker box. Inspect or edit it in Restricted zones. For an approved clip, draw a boundary on the actual reference frame using Uploaded video and choose the same profile during upload. Ordinary uploads use their own tracking history.
 
+## Optional demonstration of a second view
+
+Open **Video upload** in an isolated run. Use an authorized recording of two separated workers with visible gear. Start with **Standard**. After it completes, keep the same recording and zone profile, select **Recheck upper body** and analyze again. Compare session summaries. A rechecked cue in the worker panel reads **Upper-body crop**. The latest frame can lack a worker seen earlier. Open incidents only if there are actual events. Replaying a recording adds another session to the aggregate counts, so reset the isolated demo before the main presentation.
+
+In a [local ladder evaluation](worksite-video-evaluation.md) the second pass found nine helmet observations across 13 sampled frames, including seven on a labeled worker. The vest stayed uncertain. The same worker can contribute multiple observations. Do not promise this outcome for a new clip.
+
 ## Three minutes with the judges
 
 | Time | Show | Suggested narration |

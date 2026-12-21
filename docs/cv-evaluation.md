@@ -1,5 +1,7 @@
 # CV evaluation · fixed operating point
 
+This page measures standard full-frame inference. See the [recheck comparison](ppe-comparison.md) for results on both splits and [work-site video evaluation](worksite-video-evaluation.md) for the expanded motion tests.
+
 ## Reproduce
 
 After [model setup](model-setup.md), run from the repository root. Use the default confidence values and curl with HTTPS. The two download commands are opt-in. Each subsequent run verifies the pinned SHA-256 values before decoding. Files stay under ignored backend/data/cv. The motion run uses temporary SQLite and evidence directories, independent of the application.
