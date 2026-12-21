@@ -12,7 +12,7 @@ if [[ "${1:-}" == "--demo" || "${1:-}" == "--pitch" ]]; then
   web_port=3100
   api_port=8100
 fi
-curl --max-time 10 -fsS "http://127.0.0.1:$web_port/" -o /dev/null
+curl --noproxy '*' --max-time 10 -fsS "http://127.0.0.1:$web_port/" -o /dev/null
 echo "Console reachable"
 if [[ "${1:-}" == "--pitch" ]]; then
   exec backend/.venv/bin/python backend/pitch_check.py
