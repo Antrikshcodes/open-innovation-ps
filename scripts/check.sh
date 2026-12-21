@@ -1,15 +1,22 @@
 #!/usr/bin/env bash
-# Check the running local stack without reading or creating incident records.
+# --pitch also checks workspace state, verifies the reel and loads the local detector.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 web_port=3000
 api_port=8000
-if [[ "${1:-}" == "--demo" ]]; then
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--demo" && "$1" != "--pitch" ) ]]; then
+  echo "Usage: bash scripts/check.sh [--demo|--pitch]" >&2
+  exit 2
+fi
+if [[ "${1:-}" == "--demo" || "${1:-}" == "--pitch" ]]; then
   web_port=3100
   api_port=8100
 fi
 curl --max-time 10 -fsS "http://127.0.0.1:$web_port/" -o /dev/null
 echo "Console reachable"
+if [[ "${1:-}" == "--pitch" ]]; then
+  exec backend/.venv/bin/python backend/pitch_check.py
+fi
 backend/.venv/bin/python - "$api_port" <<'PY'
 import json,sys
 from urllib.request import urlopen
