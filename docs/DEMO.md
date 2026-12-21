@@ -1,41 +1,46 @@
-# SiteGuard walkthrough
+# SiteGuard AI · Three-minute demo
 
-Allow five minutes after setup. Use a short, consented training video and a camera in a safe area. Avoid staging a hazard. Keep the browser on the same localhost origin throughout the demo.
+## Before the audience arrives
 
-## Before showing the dashboard
+Use the native Mac setup from the [README](../README.md). Run the following in the repository root after setup.
 
-1. Run `bash scripts/start.sh` from the repository after [setup](../README.md). Confirm the dashboard and API both start. Keep the terminal open.
-2. Choose **Settings → Load and verify model**. Expect the backend to show Online and the detector to show ready. On a Mac, auto chooses MPS when available. Try CPU if an operation is unsupported.
-3. Check that the video file is within the configured limit. Wide shots with tiny workers make association difficult. Prefer a steady camera, separated people and an unobstructed view of the head and torso.
-4. If you need a clean demo workspace, use a genuinely new data directory, for example `SITEGUARD_DATA=backend/data/demo-session bash scripts/start.sh`. Stop the first server first. Existing reports in the original directory stay intact.
+```bash
+bash scripts/rehearse.sh --synthetic
+bash scripts/start.sh --demo
+```
 
-## Three-minute presentation
+The first command needs internet. It prepares the test reel, runs the real detector against it and builds the console. The second starts a new local workspace with OpenCV CPU inference and local assistant queries. It works offline after preparation. In another terminal run `bash scripts/check.sh`. Open [the console](http://127.0.0.1:3000) and verify the **Local demo** label before sharing the screen. Use the default API URL and default sample settings.
 
-| When | Action | What to explain |
+**Media choice.** The optional reel uses eight synthetic validation stills by [Simuletic](https://github.com/Simuletic/cctv-ppe-compliance-detection-dataset/tree/c196a62478bf9789d2e71fe47dff42133b4a6010) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The script resizes them, adds credit and repeats each for three seconds. Keep the attribution and companion text file. Use only for permitted noncommercial evaluation. Check event conditions before presenting. These are different scenes, so a boundary across the reel demonstrates software behavior only. The source is synthetic and the detector outputs are real.
+
+For a real walkthrough, use `bash scripts/rehearse.sh "/absolute/path/to/approved.mp4"`. Obtain permission from the site and visible participants, or choose footage licensed for the venue and intended use. Stage a walk across a marked line in a safe training area with normal protective equipment. Use separated workers, a static camera and clear head and torso views. Never create a hazard for a demo. Prefer a short H.264 MP4. The test AVI can be analyzed even when a browser cannot preview it in the zone editor.
+
+**Set the boundary first.** Open Settings and load the model. In Restricted zones choose Uploaded video. Name the zone **Training area**, select bottom center and use the grid. In “Enter coordinates by keyboard” enter the following percentages, using Add point after each pair. Save the zone and return to Overview. With real footage, draw an appropriate boundary on the matching reference frame instead.
+
+| X | Y |
+| --- | --- |
+| 20 | 30 |
+| 85 | 30 |
+| 85 | 95 |
+| 20 | 95 |
+
+## The pitch
+
+| Time | Show | Suggested narration |
 | --- | --- | --- |
-| 0:00 | Open Overview | New workspaces have no observations. The dash means compliance is unknown. |
-| 0:20 | Go to Cameras, scan and register a webcam | Camera permission is requested locally. A saved profile has a location and a live or idle status. |
-| 0:45 | Start monitoring and move to Overview | Counts reflect the current session. The stop control follows you across pages. Stop before playing the recording. |
-| 1:15 | Upload footage and wait for several samples | Point out person boxes, confidence and individual PPE decisions. An uncertain result contributes no compliance vote. |
-| 2:00 | Open Incidents and filter by source | Inspect the annotated sample and clip offset. If an alert is present, mark it reviewed or dismiss an incorrect detection. |
-| 2:40 | Compare dashboard and analytics | Explain why a sustained episode yields a single report per item, while compliance reflects worker samples. |
+| 0:00–0:15 | Overview | “A supervisor can’t watch every camera at once. SiteGuard turns visible risks into an evidence queue. A dash means we don’t have enough information yet.” |
+| 0:15–0:35 | Live monitoring → Video upload | “This labelled test reel uses synthetic stills. SiteGuard analyzes the pixels locally.” Choose `backend/data/samples/synthetic-ppe-test.avi`, keep Uploaded video and press Analyze video. |
+| 0:35–0:55 | Session summary | “Here are the helmet and vest observations across the whole clip. Unclear matches stay uncertain. Missing a detection alone never triggers a PPE alert.” |
+| 0:55–1:10 | Flagged count → Review incidents | “This alert is a detected worker inside our training boundary.” Point to the actual incident type. Never describe a zone event as missing equipment. |
+| 1:10–1:35 | Incident details | “The frame, worker box, time offset and confidence let me check the alert.” Inspect evidence, enter a review note and mark reviewed. Dismiss an incorrect finding. |
+| 1:35–1:55 | Restricted zones | “This polygon uses the bottom center of the worker box. First observation inside counts as an entry.” Explain that a projected machine gap cannot give a physical distance. |
+| 1:55–2:20 | Analytics and Reports | “These totals come from this run. Compliance counts assessed observations, including repeats.” Show the uncertain count and preview a daily report. |
+| 2:20–2:45 | Safety assistant | Choose **Summarize today’s incidents**. “This answer uses the stored records. Here’s the underlying evidence.” Follow one reference. |
+| 2:45–3:00 | Overview | “SiteGuard helps a supervisor decide which frame to inspect and record what happened next. See the Risk. Prevent the Incident.” |
 
-## Phase 2 walkthrough
+## Reset and recovery
 
-1. In **Restricted zones**, choose Uploaded video, open the same clip locally and scrub to a representative frame. Click corners around the area being monitored, give it a name and set severity. Choose bottom center for the worker reference. Save. Edit a vertex and check that changes survive a reload.
-2. In **Live monitoring → Video upload**, select Uploaded video and analyze the same file. Select an appropriate gap threshold before starting. A tracked worker whose reference point is inside the enabled zone produces a review event. A truck near a worker in the image can produce a separate potential proximity event. The model has no forklift or crane class.
-3. In **Incidents**, filter by zone or session. Open an incident, follow related worker records, acknowledge it, add a note and resolve it with a short description. Use only genuine review decisions.
-4. In **Analytics**, switch between day and week buckets. Open **Reports**, choose a day, week or specific camera or zone, and download both formats. Explain that evidence links require access to the same workstation.
-5. In **Safety assistant**, choose the daily summary and open an incident reference. The preset path needs no provider key. If an LLM key is configured, ask a supported free-text question about the last week.
-
-## When results look unexpected
-
-- **No alert** can mean an item is visible, the model cannot tell, or the negative evidence did not persist. Examine worker states and confidence. Do not insert synthetic records to fill an empty dashboard.
-- **Repeated alerts** can indicate a track was lost and reacquired. Compare offsets and worker boxes, and dismiss duplicates.
-- **Small or fast-moving people** may remain uncertain. Try clearer footage and measure results against independent labels before changing thresholds.
-- **Recording will not decode** indicates a container or codec issue. Export H.264 MP4 and check the size limit. Very short clips may contain fewer than three samples.
-- **Stopped tab** can indicate a camera permission change or browser suspension. Reopen the monitor, select the camera and restart. Closing the browser releases camera access. An accepted video job can continue on the backend.
-
-## After the demo
-
-Stop the stream, stop the services with Ctrl+C, and follow the site's retention policy for saved JPEGs and the database. Keep all private footage and the data directory out of version control. Record failure cases separately, with permission, for the next round of evaluation.
+- Stop both processes with Ctrl+C. Run `bash scripts/start.sh --demo` again and refresh the browser. Each launch creates a fresh directory in `backend/data/demos`. Previous runs and the ordinary workspace remain intact. Repeat zone setup. Use a new tab or refresh to clear the previous in-memory preview.
+- If disconnected during upload, return to Live monitoring and choose Open analysis while it is active. After completion use Incidents and filter by session. If a webcam disconnects, deliberately restart it or switch to the prepared reel.
+- If there are no alerts, inspect worker observations and the saved zone profile. Explain the actual result and use a previously rehearsed run only if explicitly identified. Never seed records or lower thresholds to promise a result.
+- For an optional webcam segment, use a consenting adult in a safe area. Select Webcam, scan, select an input, allow access, start and stop. Upload remains the primary three-minute path.
