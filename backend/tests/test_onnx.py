@@ -39,6 +39,17 @@ def test_letterbox_round_trip_and_rgb(w, h):
     assert predict(Net(), frame)[0].box == (0, 0, w, h)
 
 
+def test_export_specific_class_map_and_shape_are_explicit():
+    raw = np.zeros((1, 8, 34000), np.float32)
+    raw[0, :4, 0] = [100, 100, 40, 60]
+    raw[0, 6, 0] = 0.89
+    with pytest.raises(ValueError):
+        decode(raw, 640, 640, 1, 0, 0)
+    result = decode(raw, 640, 640, 1, 0, 0, classes={2: "no_helmet"}, shape=(1, 8, 34000))
+    assert result[0].label == "no_helmet"
+    assert result[0].score == pytest.approx(0.89)
+
+
 def test_invalid_predictions_and_unrounded_negative_threshold():
     from app.detection.tracking import Tracker
 

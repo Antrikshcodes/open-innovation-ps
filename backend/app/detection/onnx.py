@@ -16,10 +16,11 @@ CLASSES = {
 }
 
 
-def decode(prediction, width, height, scale, left, top):
+def decode(prediction, width, height, scale, left, top, *,
+           classes=CLASSES, shape=(1, 18, 8400)):
     from app.detection.model import Detection
 
-    if prediction.shape != (1, 18, 8400):
+    if prediction.shape != shape:
         raise ValueError("Unexpected YOLO output dimensions.")
     # Reduce along contiguous score planes before allocating any candidate rows.
     peaks = prediction[0, 4:].max(axis=0)
@@ -32,7 +33,7 @@ def decode(prediction, width, height, scale, left, top):
     sx = max(1, round(width * scale)) / width
     sy = max(1, round(height * scale)) / height
     result = []
-    for idx, name in CLASSES.items():
+    for idx, name in classes.items():
         selected = labels == idx
         if not np.any(selected):
             continue
@@ -53,12 +54,12 @@ def decode(prediction, width, height, scale, left, top):
     return sorted(result, key=lambda d: -d.score)[:100]
 
 
-def predict(net, frame):
+def predict(net, frame, *, classes=CLASSES, shape=(1, 18, 8400)):
     h, w = frame.shape[:2]
     scale = 640 / max(h, w)
-    shape = (max(1, round(w * scale)), max(1, round(h * scale)))
-    left, top = ((640 - n) // 2 for n in shape)
+    raster = (max(1, round(w * scale)), max(1, round(h * scale)))
+    left, top = ((640 - n) // 2 for n in raster)
     padded = np.full((640, 640, 3), 114, np.uint8)
-    padded[top : top + shape[1], left : left + shape[0]] = cv2.resize(frame, shape)
+    padded[top : top + raster[1], left : left + raster[0]] = cv2.resize(frame, raster)
     net.setInput(cv2.dnn.blobFromImage(padded, 1 / 255, swapRB=True))
-    return decode(net.forward(), w, h, scale, left, top)
+    return decode(net.forward(), w, h, scale, left, top, classes=classes, shape=shape)
