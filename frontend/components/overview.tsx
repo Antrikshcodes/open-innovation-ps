@@ -69,12 +69,18 @@ export default function Overview({
   analytics?: boolean;
 }) {
   const [days, range] = useState(7);
-  const { interval } = useSystem();
+  const { interval, health } = useSystem();
+  const [end, chooseEnd] = useState("");
+  const installed =
+    health?.model.state === "installed" || health?.model.state === "ready";
   const {
     data: s,
     error,
     reload,
-  } = useData<Stats>("/api/dashboard/stats?days=" + days, interval);
+  } = useData<Stats>(
+    "/api/dashboard/stats?days=" + days + (end ? "&end=" + end : ""),
+    interval,
+  );
   const rate = s?.compliance != null ? s.compliance + "%" : "—";
   return (
     <>
@@ -83,7 +89,22 @@ export default function Overview({
           title="Analytics"
           subtitle="Review incident patterns and PPE observations by UTC day."
         >
+          <label className="inline">
+            Through
+            <input
+              aria-label="Analysis end date (UTC)"
+              type="date"
+              max={new Date().toISOString().slice(0, 10)}
+              value={end || new Date().toISOString().slice(0, 10)}
+              onChange={(e) => chooseEnd(e.target.value)}
+            />
+          </label>
           <Range days={days} set={range} />
+          {end && (
+            <Button variant="outline" onClick={() => chooseEnd("")}>
+              Today
+            </Button>
+          )}
         </Heading>
       ) : (
         <Heading
@@ -196,7 +217,7 @@ export default function Overview({
               note={
                 s.compliance == null
                   ? "No assessed observations"
-                  : "Last " + days + " days · UTC"
+                  : days + " days · " + (end || "today") + " UTC"
               }
             />
           </div>
@@ -213,21 +234,27 @@ export default function Overview({
                       ? s.sessions +
                         " active session" +
                         (s.sessions === 1 ? "" : "s")
-                      : "Ready to monitor"}
+                      : installed
+                        ? "Ready to monitor"
+                        : "Check model setup"}
                   </h2>
                   <p>
                     {s.sessions
                       ? "Open the monitor to see this tab’s current feed."
-                      : "Start a webcam stream or upload site footage to check helmets and safety vests."}
+                      : !installed
+                        ? "Open Settings to check the connection and PPE checkpoint before monitoring."
+                        : "Start a webcam stream or upload site footage to check helmets and safety vests."}
                   </p>
                   <Button variant="outline" asChild>
                     <Link
                       href={
                         s.sessions
                           ? "/monitor"
-                          : s.cameras.length
-                            ? "/monitor"
-                            : "/cameras?setup=1"
+                          : !installed
+                            ? "/settings"
+                            : s.cameras.length
+                              ? "/monitor"
+                              : "/cameras?setup=1"
                       }
                     >
                       {s.sessions ? (
@@ -239,9 +266,11 @@ export default function Overview({
                       )}
                       {s.sessions
                         ? "View monitor"
-                        : s.cameras.length
-                          ? "Select camera"
-                          : "Add camera"}
+                        : !installed
+                          ? "Open settings"
+                          : s.cameras.length
+                            ? "Select camera"
+                            : "Add camera"}
                     </Link>
                   </Button>
                 </div>
@@ -270,6 +299,7 @@ export default function Overview({
                           {i.source} · {dateTime(i.timestamp)}
                         </small>
                       </div>
+                      <Badge value={i.status} />
                       <ArrowUpRight size={15} />
                     </Link>
                   ))
@@ -278,16 +308,16 @@ export default function Overview({
             </div>
           )}
           <Charts s={s} full={analytics} />
-          {analytics && <Breakdown days={days} />}
+          {analytics && <Breakdown days={days} end={end} />}
           {analytics ? (
             <section className="panel padded">
               <h2>How to read these numbers</h2>
               <p className="muted">
                 Compliance is the share of assessed worker samples with both
                 items detected. Each worker can contribute multiple samples.
-                Uncertain observations are excluded. Incident charts count open
-                and reviewed reports by analysis date, including manually logged
-                incidents. Reviews do not change raw observations.
+                Uncertain observations are excluded. Incident charts count all
+                non-dismissed reports by analysis date, including manual
+                entries. Reviews do not change raw observations.
               </p>
             </section>
           ) : (

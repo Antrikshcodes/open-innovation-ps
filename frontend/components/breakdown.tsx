@@ -50,11 +50,11 @@ export function Ranking({
     </section>
   );
 }
-export function Breakdown({ days }: { days: number }) {
+export function Breakdown({ days, end }: { days: number; end: string }) {
   const [week, toggle] = useState(false);
   const { interval } = useSystem();
   const { data, error, reload } = useData<Analytics>(
-    "/api/analytics?days=" + days,
+    "/api/analytics?days=" + days + (end ? "&end=" + end : ""),
     interval,
   );
   if (!data) return <ErrorBox error={error} retry={reload} />;
@@ -94,6 +94,7 @@ export function Breakdown({ days }: { days: number }) {
                 <Legend iconType="circle" iconSize={8} />
                 {["helmets", "vests", "zones", "proximity"].map((key, i) => (
                   <Bar
+                    isAnimationActive={false}
                     dataKey={key}
                     key={key}
                     stackId="incidents"

@@ -13,6 +13,11 @@ import {
 } from "recharts";
 import { PanelTitle } from "./common";
 import type { Stats } from "@/lib/api";
+const dayLabel = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
 const colors = ["#ff8a32", "#52667c", "#139778", "#bf5150"];
 export function Range({
   days,
@@ -29,7 +34,7 @@ export function Range({
     >
       {[7, 14, 30, 90].map((n) => (
         <option value={n} key={n}>
-          Last {n} days
+          {n} days
         </option>
       ))}
     </select>
@@ -45,11 +50,7 @@ function Trend({
   const rate = metric === "compliance";
   const data = s.trend.map((t) => ({
     ...t,
-    day: new Date(t.day + "T00:00:00Z").toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      timeZone: "UTC",
-    }),
+    day: dayLabel.format(new Date(t.day + "T00:00:00Z")),
   }));
   const empty = rate
     ? s.compliance === null
