@@ -6,7 +6,7 @@
 
 SiteGuard analyzes construction footage on a local workstation. Its **Risk timeline** turns potential PPE, restricted-zone and machinery proximity events into an ordered review queue. Pick a flagged moment, isolate the worker in the frame, inspect the trigger and record a decision. Every count starts at zero or remains unassessed until observations arrive.
 
-[Three-minute demo](docs/DEMO.md) · [Product review](docs/PRODUCT-REVIEW.md) · [Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [API](docs/API.md) · [Model card](docs/MODEL.md)
+[Three-minute demo](docs/DEMO.md) · [Product review](docs/PRODUCT-REVIEW.md) · [Phase 4 results and commits](docs/PHASE-4.md) · [Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [API](docs/API.md) · [Model card](docs/MODEL.md)
 
 ## Why SiteGuard
 
