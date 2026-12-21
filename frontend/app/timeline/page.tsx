@@ -44,6 +44,7 @@ function Evidence({ flag, focus }: { flag: Flag; focus: boolean }) {
           title="Open original evidence in a new tab"
         >
           <Image
+            crossOrigin="use-credentials"
             unoptimized
             loading="eager"
             width={1280}

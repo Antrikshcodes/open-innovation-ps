@@ -28,6 +28,16 @@ def check():
         page = browser.new_page(viewport={"width": 1440, "height": 960})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on(
+            "requestfailed",
+            lambda req: print("Request failed", req.resource_type, req.failure),
+        )
+        page.on(
+            "console",
+            lambda msg: (
+                print("Browser error", msg.text[:250]) if msg.type == "error" else None
+            ),
+        )
         page.goto(BASE)
         expect(page.get_by_text("No incidents recorded")).to_be_visible()
         screenshots = Path(folder) / "screens"
@@ -113,6 +123,9 @@ def check():
         expect(page.get_by_text("1 record", exact=True)).to_be_visible()
         page.get_by_role("button", name="Restricted zone entry").first.click()
         expect(page.get_by_alt_text("Annotated incident evidence")).to_be_visible()
+        assert page.get_by_alt_text("Annotated incident evidence").evaluate(
+            "async img => { await img.decode(); return img.naturalWidth > 0 }"
+        )
         page.get_by_role("button", name="Mark reviewed").click()
         expect(page.locator(".badge.reviewed").first).to_be_visible()
         page.goto(BASE + "/analytics")
@@ -172,9 +185,16 @@ def check():
         page.locator("a").filter(has_text="Open risk timeline").click()
         image = page.locator(".time-image img")
         expect(image).to_be_visible()
-        page.wait_for_function(
-            "document.querySelector('.time-image img')?.naturalWidth > 0"
+        assert image.evaluate(
+            "async img => { await img.decode(); return img.naturalWidth > 0 }"
         )
+        focus = page.locator(".worker-focus")
+        outline = page.locator(".time-image svg rect")
+        expect(outline).to_be_visible()
+        focus.click()
+        expect(outline).to_have_count(0)
+        focus.click()
+        expect(outline).to_be_visible()
         assert page.evaluate(fit), "Mobile timeline overflows"
         page.get_by_role("button", name="Next alert").click()
         page.get_by_role("button", name="Review alert").click()

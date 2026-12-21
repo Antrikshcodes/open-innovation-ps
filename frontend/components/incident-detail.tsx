@@ -64,6 +64,7 @@ export default function IncidentDetail({
               title="Open full-size evidence in a new tab"
             >
               <Image
+                crossOrigin="use-credentials"
                 unoptimized
                 alt="Annotated incident evidence"
                 width={960}
