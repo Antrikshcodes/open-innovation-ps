@@ -1,2 +1,4 @@
-import Overview from "@/components/overview"
-export default function Page(){return <Overview analytics/>}
+import Overview from "@/components/overview";
+export default function Page() {
+  return <Overview analytics />;
+}

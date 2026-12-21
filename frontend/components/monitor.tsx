@@ -1,176 +1,527 @@
-"use client"
-import {useState,useEffect,useRef,useCallback} from "react"
-import Link from "next/link"
-import {useSearchParams} from "next/navigation"
-import Image from "next/image"
-import {Video,Play,Square,Upload,ScanLine,RefreshCw,FileVideo,TriangleAlert} from "lucide-react"
-import {api,API,cameraError,discover,message,pct,useData,type Camera,type Result,type Job} from "@/lib/api"
-import {useSystem} from "./shell"
-import {Heading,ErrorBox,Badge} from "./common"
-import {Button} from "./ui/button"
-import {Blueprint} from "./blueprint"
+"use client";
+import { useState, useEffect, useRef, useCallback } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import Image from "next/image";
+import {
+  Video,
+  Play,
+  Square,
+  Upload,
+  ScanLine,
+  RefreshCw,
+  FileVideo,
+  TriangleAlert,
+} from "lucide-react";
+import {
+  api,
+  API,
+  cameraError,
+  discover,
+  message,
+  pct,
+  useData,
+  type Camera,
+  type Result,
+  type Job,
+} from "@/lib/api";
+import { useSystem } from "./shell";
+import { Heading, ErrorBox, Badge } from "./common";
+import { Button } from "./ui/button";
+import { Blueprint } from "./blueprint";
 
-const src=(result:Result)=>"data:image/jpeg;base64,"+result.preview
+const src = (result: Result) => "data:image/jpeg;base64," + result.preview;
 
-export default function Monitor({visible}:{visible:boolean}){
- const query=useSearchParams()
- const {health,error:offline,reload}=useSystem()
- const {data:cameras}=useData<Camera[]>(visible?"/api/cameras":null,5000)
- const [devices,setDevices]=useState<MediaDeviceInfo[]>([])
- const [choice,setChoice]=useState({route:"",value:""})
- const [phase,phaseSet]=useState("Idle"),[error,fail]=useState("")
- const [file,selectFile]=useState<File|null>(null)
- const [result,setResult]=useState<Result|null>(null)
- const [progress,setProgress]=useState<number|null>(0)
- const [running,run]=useState<"camera"|"upload"|null>(null)
- const [name,setName]=useState("")
- const active=useRef<AbortController|null>(null)
- const video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null)
- const socket=useRef<WebSocket|null>(null),timer=useRef<number>(0),job=useRef("")
- const mode=running??(query.get("mode")==="upload"?"upload":"camera")
- const route=query.get("camera")||""
- const selected=(choice.route===route?choice.value:"")||route||"default"
- const busy=!!running
- const missing=health?.model.state==="missing"
- const release=useCallback(()=>{
- active.current?.abort()
- active.current=null
- clearTimeout(timer.current)
- socket.current?.close()
- socket.current=null
- stream.current?.getTracks().forEach(t=>t.stop())
- stream.current=null
- if(video.current)video.current.srcObject=null
- },[])
- useEffect(()=>()=>release(),[release])
- function finish(status:string,reason=""){
- release()
- run(null);phaseSet(status);fail(reason)
- }
- async function scan(){
- fail("")
- try{const found=await discover();setDevices(found);if(!found.length)fail("No video inputs found.")}
- catch(e){fail(cameraError(e))}
- }
- function stop(){
- const key=job.current
- finish("Stopped")
- if(key)api("/api/video/"+key,{method:"DELETE"}).catch(e=>fail(message(e)))
- }
- function begin(kind:"camera"|"upload"){
- release()
- const controller=new AbortController()
- active.current=controller
- job.current=""
- setResult(null);setProgress(0);fail("");run(kind)
- return controller.signal
- }
- async function start(){
- const signal=begin("camera")
- phaseSet("Connecting")
- const saved=cameras?.find(c=>c.id===selected)
- const device=saved?.device_id??(selected.startsWith("device:")?selected.slice(7):undefined)
- setName(saved?.name||"Browser webcam")
- try{
- if(selected!=="default"&&!device)throw Error("Choose an available camera before starting.")
- if(!navigator.mediaDevices?.getUserMedia)throw Error("Camera access requires localhost or HTTPS.")
- const media=await navigator.mediaDevices.getUserMedia({video:{deviceId:device?{exact:device}:undefined,width:{ideal:960},height:{ideal:540},frameRate:{ideal:15}},audio:false})
- if(signal.aborted){media.getTracks().forEach(t=>t.stop());return}
- stream.current=media
- const player=video.current!
- player.srcObject=media
- await player.play()
- if(signal.aborted)return
- media.getVideoTracks()[0].onended=()=>{if(!signal.aborted)finish("Stopped","Camera disconnected.")}
- const ws=new WebSocket(API.replace(/^http/,"ws")+"/ws/monitor"+(saved?"?camera="+saved.id:""))
- socket.current=ws
- const canvas=document.createElement("canvas")
- const ctx=canvas.getContext("2d")!
- const scale=Math.min(1,960/Math.max(player.videoWidth,player.videoHeight))
- canvas.width=Math.round(player.videoWidth*scale)
- canvas.height=Math.round(player.videoHeight*scale)
- let last=0
- const capture=()=>{
- if(signal.aborted||ws.readyState!==WebSocket.OPEN)return
- last=performance.now()
- ctx.drawImage(player,0,0,canvas.width,canvas.height)
- canvas.toBlob(blob=>{
- if(signal.aborted)return
- if(!blob){finish("Failed","Camera frame encoding failed.");return}
- if(ws.readyState===WebSocket.OPEN)ws.send(blob)
- },"image/jpeg",.8)
- }
- ws.onmessage=event=>{
- if(signal.aborted)return
- const data=JSON.parse(event.data)
- if(data.error){finish("Failed",data.error);return}
- phaseSet("Live")
- if(!data.ready)setResult(data)
- timer.current=window.setTimeout(capture,Math.max(0,last+1000/(health?.sample_fps||2)-performance.now()))
- }
- ws.onclose=()=>{if(!signal.aborted)finish("Stopped","Connection closed. Check the API and restart monitoring.")}
- ws.onerror=()=>{if(!signal.aborted)finish("Failed","Cannot connect to the monitoring socket. Check the API.")}
- }catch(e){if(!signal.aborted)finish("Failed",cameraError(e))}
- }
- async function upload(){
- if(!file)return
- const limit=health?.upload_mb??200
- if(!file.size||file.size>limit*1048576){fail("Select a non-empty video up to "+limit+" MB.");return}
- if(!/\.(mp4|mov|webm|avi|mkv)$/i.test(file.name)){fail("Unsupported video extension.");return}
- const signal=begin("upload")
- setName(file.name)
- const form=new FormData()
- form.append("file",file)
- phaseSet("Uploading")
- try{
- const {id}=await api<{id:string}>("/api/video/analyze",{method:"POST",body:form,signal})
- job.current=id
- phaseSet("Analyzing")
- async function poll(){
- try{
- const data=await api<Job>("/api/video/"+id,{signal})
- if(signal.aborted)return
- setProgress(data.progress)
- if(data.latest)setResult(data.latest)
- if(data.error){finish("Failed",data.error);return}
- if(data.state==="complete"){finish("Complete");return}
- if(data.state==="cancelled"){finish("Stopped");return}
- timer.current=window.setTimeout(poll,450)
- }catch(e){if(!signal.aborted)finish("Failed",message(e))}
- }
- await poll()
- }catch(e){if(!signal.aborted)finish("Failed",message(e))}
- }
- const uploadMode=mode==="upload"
- const switchMode=()=>{setResult(null);phaseSet("Idle");fail("");setChoice({route:"",value:""});setName("")}
- return <>
- {!visible&&busy&&<div role="status" className="session-bar">
- <Link href="/monitor"><Video size={16}/>{running==="camera"?"Camera in use":"Analyzing video"} · {result?.count??0} incidents</Link>
- <Button size="sm" variant="outline" onClick={stop}><Square/>Stop</Button></div>}
- <div hidden={!visible}>
- <Heading title="Live monitoring" subtitle="Inspect protective equipment on camera or in a recording.">
- {busy?<Badge value={phase}/>:<div className="segmented"><Link aria-current={!uploadMode?"page":undefined} onClick={switchMode} href="/monitor"><Video size={16}/>Webcam</Link><Link aria-current={uploadMode?"page":undefined} onClick={switchMode} href="/monitor?mode=upload"><Upload size={16}/>Video upload</Link></div>}</Heading>
- <ErrorBox error={offline} retry={reload}/><ErrorBox error={error}/>
- {missing&&<div className="notice"><TriangleAlert size={17}/> Install the PPE checkpoint before starting analysis. <Link href="/settings">Setup instructions</Link></div>}
- <div className="monitor-grid"><div className="stack">
- <section className="panel viewer"><div className="row panel-title"><h2>{name|| (uploadMode?"Video analysis":"Camera feed")}</h2><Badge value={phase}/></div>
- <div className="screen">
- <video ref={video} autoPlay muted playsInline hidden={running!=="camera"||!!result}/>
- {result?<Image width={960} height={540} unoptimized src={src(result)} alt="Latest frame with worker and PPE detections"/>:running!=="camera"&&<><Blueprint/><div className="crosshair"><ScanLine size={36}/><strong>{busy?phase+"…":uploadMode?"Select footage to analyze":"Camera on standby"}</strong></div></>}
- </div><div className="row feed-footer"><span>{result?new Date(result.timestamp).toLocaleTimeString():"Waiting for frames"}</span><span>{result?.offset!=null?"Video "+result.offset.toFixed(1)+"s":(health?.sample_fps??"—")+" samples / second"}</span></div>
- </section>
- <div className="panel padded"><div className="row"><h2>Worker detections</h2><small>Latest sample</small></div>
- {!result?.workers.length?<p className="muted">{result?"No workers detected in this sample.":"Worker tracks and PPE confidence will appear here."}</p>:result.workers.map(w=><div className="worker" key={w.track}><strong>#{w.track} · {pct(w.confidence)}</strong>{[w.helmet,w.vest].map((m,i)=><span key={i}>{m.confidence===null?(i===0?"Helmet":"Vest")+" uncertain":m.label+" · "+pct(m.confidence)}</span>)}<Badge value={w.state}/></div>)}</div></div>
- <div className="stack">
- <section className="panel padded controls"><h2>{uploadMode?"Analyze a video":"Camera controls"}</h2>
- {uploadMode?<><label className="file"><FileVideo size={26}/><strong>{file?.name||"Choose a video"}</strong><small>MP4, MOV, AVI, MKV or WebM<br/>Up to {health?.upload_mb??200} MB</small><input aria-label="Choose a video" type="file" disabled={busy} accept="video/*,.mkv,.avi" onChange={e=>{selectFile(e.target.files?.[0]||null);fail("")}}/></label>
- {(busy||phase==="Complete")&&<div><progress max={100} value={phase==="Uploading"?undefined:progress??undefined}/><small>{phase} {phase!=="Uploading"&&progress!=null?progress+"%":""}</small></div>}</>:<>
- <label>Video input<select disabled={busy} value={selected} onChange={e=>setChoice({route,value:e.target.value})}><option value="default">Default webcam</option>{cameras?.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}{devices.filter(d=>!cameras?.some(c=>c.device_id===d.deviceId)).map((d,i)=><option value={"device:"+d.deviceId} key={d.deviceId}>{d.label||"Webcam "+(i+1)}</option>)}</select></label>
- <Button disabled={busy} onClick={scan} variant="outline"><RefreshCw/>Scan for cameras</Button></>}
- {busy?<Button variant="destructive" onClick={stop}><Square size={14}/>{uploadMode?"Cancel analysis":"Stop monitoring"}</Button>:<Button disabled={!!missing||!health||uploadMode&&!file} onClick={uploadMode?upload:start}><Play/>{uploadMode?"Analyze video":"Start monitoring"}</Button>}
- <small>{uploadMode?"The server deletes uploaded footage after processing.":"Your browser will request permission. Stopping releases the camera."} Incident images stay on this Mac.</small>
- </section>
- <section className="panel padded controls"><h2>Session summary</h2><div className="row">Workers in frame<strong>{result?.workers.length??"—"}</strong></div><div className="row">Incidents generated<strong>{result?.count??0}</strong></div><Button variant="outline" asChild><Link href="/incidents">Review incidents</Link></Button></section>
- </div></div>
- </div></>
+export default function Monitor({ visible }: { visible: boolean }) {
+  const query = useSearchParams();
+  const { health, error: offline, reload } = useSystem();
+  const { data: cameras } = useData<Camera[]>(
+    visible ? "/api/cameras" : null,
+    5000,
+  );
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [choice, setChoice] = useState({ route: "", value: "" });
+  const [phase, phaseSet] = useState("Idle"),
+    [error, fail] = useState("");
+  const [file, selectFile] = useState<File | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
+  const [progress, setProgress] = useState<number | null>(0);
+  const [running, run] = useState<"camera" | "upload" | null>(null);
+  const [name, setName] = useState("");
+  const active = useRef<AbortController | null>(null);
+  const video = useRef<HTMLVideoElement>(null),
+    stream = useRef<MediaStream | null>(null);
+  const socket = useRef<WebSocket | null>(null),
+    timer = useRef<number>(0),
+    job = useRef("");
+  const mode =
+    running ?? (query.get("mode") === "upload" ? "upload" : "camera");
+  const route = query.get("camera") || "";
+  const selected =
+    (choice.route === route ? choice.value : "") || route || "default";
+  const busy = !!running;
+  const missing = health?.model.state === "missing";
+  const release = useCallback(() => {
+    active.current?.abort();
+    active.current = null;
+    clearTimeout(timer.current);
+    socket.current?.close();
+    socket.current = null;
+    stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current = null;
+    if (video.current) video.current.srcObject = null;
+  }, []);
+  useEffect(() => () => release(), [release]);
+  function finish(status: string, reason = "") {
+    release();
+    run(null);
+    phaseSet(status);
+    fail(reason);
+  }
+  async function scan() {
+    fail("");
+    try {
+      const found = await discover();
+      setDevices(found);
+      if (!found.length) fail("No video inputs found.");
+    } catch (e) {
+      fail(cameraError(e));
+    }
+  }
+  function stop() {
+    const key = job.current;
+    finish("Stopped");
+    if (key)
+      api("/api/video/" + key, { method: "DELETE" }).catch((e) =>
+        fail(message(e)),
+      );
+  }
+  function begin(kind: "camera" | "upload") {
+    release();
+    const controller = new AbortController();
+    active.current = controller;
+    job.current = "";
+    setResult(null);
+    setProgress(0);
+    fail("");
+    run(kind);
+    return controller.signal;
+  }
+  async function start() {
+    const signal = begin("camera");
+    phaseSet("Connecting");
+    const saved = cameras?.find((c) => c.id === selected);
+    const device =
+      saved?.device_id ??
+      (selected.startsWith("device:") ? selected.slice(7) : undefined);
+    setName(saved?.name || "Browser webcam");
+    try {
+      if (selected !== "default" && !device)
+        throw Error("Choose an available camera before starting.");
+      if (!navigator.mediaDevices?.getUserMedia)
+        throw Error("Camera access requires localhost or HTTPS.");
+      const media = await navigator.mediaDevices.getUserMedia({
+        video: {
+          deviceId: device ? { exact: device } : undefined,
+          width: { ideal: 960 },
+          height: { ideal: 540 },
+          frameRate: { ideal: 15 },
+        },
+        audio: false,
+      });
+      if (signal.aborted) {
+        media.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      stream.current = media;
+      const player = video.current!;
+      player.srcObject = media;
+      await player.play();
+      if (signal.aborted) return;
+      media.getVideoTracks()[0].onended = () => {
+        if (!signal.aborted) finish("Stopped", "Camera disconnected.");
+      };
+      const ws = new WebSocket(
+        API.replace(/^http/, "ws") +
+          "/ws/monitor" +
+          (saved ? "?camera=" + saved.id : ""),
+      );
+      socket.current = ws;
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d")!;
+      const scale = Math.min(
+        1,
+        960 / Math.max(player.videoWidth, player.videoHeight),
+      );
+      canvas.width = Math.round(player.videoWidth * scale);
+      canvas.height = Math.round(player.videoHeight * scale);
+      let last = 0;
+      const capture = () => {
+        if (signal.aborted || ws.readyState !== WebSocket.OPEN) return;
+        last = performance.now();
+        ctx.drawImage(player, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(
+          (blob) => {
+            if (signal.aborted) return;
+            if (!blob) {
+              finish("Failed", "Camera frame encoding failed.");
+              return;
+            }
+            if (ws.readyState === WebSocket.OPEN) ws.send(blob);
+          },
+          "image/jpeg",
+          0.8,
+        );
+      };
+      ws.onmessage = (event) => {
+        if (signal.aborted) return;
+        const data = JSON.parse(event.data);
+        if (data.error) {
+          finish("Failed", data.error);
+          return;
+        }
+        phaseSet("Live");
+        if (!data.ready) setResult(data);
+        timer.current = window.setTimeout(
+          capture,
+          Math.max(
+            0,
+            last + 1000 / (health?.sample_fps || 2) - performance.now(),
+          ),
+        );
+      };
+      ws.onclose = () => {
+        if (!signal.aborted)
+          finish(
+            "Stopped",
+            "Connection closed. Check the API and restart monitoring.",
+          );
+      };
+      ws.onerror = () => {
+        if (!signal.aborted)
+          finish(
+            "Failed",
+            "Cannot connect to the monitoring socket. Check the API.",
+          );
+      };
+    } catch (e) {
+      if (!signal.aborted) finish("Failed", cameraError(e));
+    }
+  }
+  async function upload() {
+    if (!file) return;
+    const limit = health?.upload_mb ?? 200;
+    if (!file.size || file.size > limit * 1048576) {
+      fail("Select a non-empty video up to " + limit + " MB.");
+      return;
+    }
+    if (!/\.(mp4|mov|webm|avi|mkv)$/i.test(file.name)) {
+      fail("Unsupported video extension.");
+      return;
+    }
+    const signal = begin("upload");
+    setName(file.name);
+    const form = new FormData();
+    form.append("file", file);
+    phaseSet("Uploading");
+    try {
+      const { id } = await api<{ id: string }>("/api/video/analyze", {
+        method: "POST",
+        body: form,
+        signal,
+      });
+      job.current = id;
+      phaseSet("Analyzing");
+      async function poll() {
+        try {
+          const data = await api<Job>("/api/video/" + id, { signal });
+          if (signal.aborted) return;
+          setProgress(data.progress);
+          if (data.latest) setResult(data.latest);
+          if (data.error) {
+            finish("Failed", data.error);
+            return;
+          }
+          if (data.state === "complete") {
+            finish("Complete");
+            return;
+          }
+          if (data.state === "cancelled") {
+            finish("Stopped");
+            return;
+          }
+          timer.current = window.setTimeout(poll, 450);
+        } catch (e) {
+          if (!signal.aborted) finish("Failed", message(e));
+        }
+      }
+      await poll();
+    } catch (e) {
+      if (!signal.aborted) finish("Failed", message(e));
+    }
+  }
+  const uploadMode = mode === "upload";
+  const switchMode = () => {
+    setResult(null);
+    phaseSet("Idle");
+    fail("");
+    setChoice({ route: "", value: "" });
+    setName("");
+  };
+  return (
+    <>
+      {!visible && busy && (
+        <div role="status" className="session-bar">
+          <Link href="/monitor">
+            <Video size={16} />
+            {running === "camera" ? "Camera in use" : "Analyzing video"} ·{" "}
+            {result?.count ?? 0} incidents
+          </Link>
+          <Button size="sm" variant="outline" onClick={stop}>
+            <Square />
+            Stop
+          </Button>
+        </div>
+      )}
+      <div hidden={!visible}>
+        <Heading
+          title="Live monitoring"
+          subtitle="Inspect protective equipment on camera or in a recording."
+        >
+          {busy ? (
+            <Badge value={phase} />
+          ) : (
+            <div className="segmented">
+              <Link
+                aria-current={!uploadMode ? "page" : undefined}
+                onClick={switchMode}
+                href="/monitor"
+              >
+                <Video size={16} />
+                Webcam
+              </Link>
+              <Link
+                aria-current={uploadMode ? "page" : undefined}
+                onClick={switchMode}
+                href="/monitor?mode=upload"
+              >
+                <Upload size={16} />
+                Video upload
+              </Link>
+            </div>
+          )}
+        </Heading>
+        <ErrorBox error={offline} retry={reload} />
+        <ErrorBox error={error} />
+        {missing && (
+          <div className="notice">
+            <TriangleAlert size={17} /> Install the PPE checkpoint before
+            starting analysis. <Link href="/settings">Setup instructions</Link>
+          </div>
+        )}
+        <div className="monitor-grid">
+          <div className="stack">
+            <section className="panel viewer">
+              <div className="row panel-title">
+                <h2>
+                  {name || (uploadMode ? "Video analysis" : "Camera feed")}
+                </h2>
+                <Badge value={phase} />
+              </div>
+              <div className="screen">
+                <video
+                  ref={video}
+                  autoPlay
+                  muted
+                  playsInline
+                  hidden={running !== "camera" || !!result}
+                />
+                {result ? (
+                  <Image
+                    width={960}
+                    height={540}
+                    unoptimized
+                    src={src(result)}
+                    alt="Latest frame with worker and PPE detections"
+                  />
+                ) : (
+                  running !== "camera" && (
+                    <>
+                      <Blueprint />
+                      <div className="crosshair">
+                        <ScanLine size={36} />
+                        <strong>
+                          {busy
+                            ? phase + "…"
+                            : uploadMode
+                              ? "Select footage to analyze"
+                              : "Camera on standby"}
+                        </strong>
+                      </div>
+                    </>
+                  )
+                )}
+              </div>
+              <div className="row feed-footer">
+                <span>
+                  {result
+                    ? new Date(result.timestamp).toLocaleTimeString()
+                    : "Waiting for frames"}
+                </span>
+                <span>
+                  {result?.offset != null
+                    ? "Video " + result.offset.toFixed(1) + "s"
+                    : (health?.sample_fps ?? "—") + " samples / second"}
+                </span>
+              </div>
+            </section>
+            <div className="panel padded">
+              <div className="row">
+                <h2>Worker detections</h2>
+                <small>Latest sample</small>
+              </div>
+              {!result?.workers.length ? (
+                <p className="muted">
+                  {result
+                    ? "No workers detected in this sample."
+                    : "Worker tracks and PPE confidence will appear here."}
+                </p>
+              ) : (
+                result.workers.map((w) => (
+                  <div className="worker" key={w.track}>
+                    <strong>
+                      #{w.track} · {pct(w.confidence)}
+                    </strong>
+                    {[w.helmet, w.vest].map((m, i) => (
+                      <span key={i}>
+                        {m.confidence === null
+                          ? (i === 0 ? "Helmet" : "Vest") + " uncertain"
+                          : m.label + " · " + pct(m.confidence)}
+                      </span>
+                    ))}
+                    <Badge value={w.state} />
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+          <div className="stack">
+            <section className="panel padded controls">
+              <h2>{uploadMode ? "Analyze a video" : "Camera controls"}</h2>
+              {uploadMode ? (
+                <>
+                  <label className="file">
+                    <FileVideo size={26} />
+                    <strong>{file?.name || "Choose a video"}</strong>
+                    <small>
+                      MP4, MOV, AVI, MKV or WebM
+                      <br />
+                      Up to {health?.upload_mb ?? 200} MB
+                    </small>
+                    <input
+                      aria-label="Choose a video"
+                      type="file"
+                      disabled={busy}
+                      accept="video/*,.mkv,.avi"
+                      onChange={(e) => {
+                        selectFile(e.target.files?.[0] || null);
+                        fail("");
+                      }}
+                    />
+                  </label>
+                  {(busy || phase === "Complete") && (
+                    <div>
+                      <progress
+                        max={100}
+                        value={
+                          phase === "Uploading"
+                            ? undefined
+                            : (progress ?? undefined)
+                        }
+                      />
+                      <small>
+                        {phase}{" "}
+                        {phase !== "Uploading" && progress != null
+                          ? progress + "%"
+                          : ""}
+                      </small>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <label>
+                    Video input
+                    <select
+                      disabled={busy}
+                      value={selected}
+                      onChange={(e) =>
+                        setChoice({ route, value: e.target.value })
+                      }
+                    >
+                      <option value="default">Default webcam</option>
+                      {cameras?.map((c) => (
+                        <option value={c.id} key={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                      {devices
+                        .filter(
+                          (d) =>
+                            !cameras?.some((c) => c.device_id === d.deviceId),
+                        )
+                        .map((d, i) => (
+                          <option
+                            value={"device:" + d.deviceId}
+                            key={d.deviceId}
+                          >
+                            {d.label || "Webcam " + (i + 1)}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <Button disabled={busy} onClick={scan} variant="outline">
+                    <RefreshCw />
+                    Scan for cameras
+                  </Button>
+                </>
+              )}
+              {busy ? (
+                <Button variant="destructive" onClick={stop}>
+                  <Square size={14} />
+                  {uploadMode ? "Cancel analysis" : "Stop monitoring"}
+                </Button>
+              ) : (
+                <Button
+                  disabled={!!missing || !health || (uploadMode && !file)}
+                  onClick={uploadMode ? upload : start}
+                >
+                  <Play />
+                  {uploadMode ? "Analyze video" : "Start monitoring"}
+                </Button>
+              )}
+              <small>
+                {uploadMode
+                  ? "The server deletes uploaded footage after processing."
+                  : "Your browser will request permission. Stopping releases the camera."}{" "}
+                Incident images stay on this Mac.
+              </small>
+            </section>
+            <section className="panel padded controls">
+              <h2>Session summary</h2>
+              <div className="row">
+                Workers in frame<strong>{result?.workers.length ?? "—"}</strong>
+              </div>
+              <div className="row">
+                Incidents generated<strong>{result?.count ?? 0}</strong>
+              </div>
+              <Button variant="outline" asChild>
+                <Link href="/incidents">Review incidents</Link>
+              </Button>
+            </section>
+          </div>
+        </div>
+      </div>
+    </>
+  );
 }
