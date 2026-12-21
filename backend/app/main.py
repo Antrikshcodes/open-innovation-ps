@@ -49,16 +49,23 @@ def create_app(root=DATA, model=None):
     async def guard(request: Request, call_next):
         if request.headers.get("origin") and request.headers["origin"] not in ORIGINS:
             return JSONResponse({"detail": "Untrusted origin."}, 403)
-        if (
-            request.method == "POST"
-            and request.url.path.rstrip("/") == "/api/video/analyze"
-        ):
+        if request.method in ("POST", "PATCH", "PUT"):
+            video = request.url.path.rstrip("/") == "/api/video/analyze"
             length = request.headers.get("content-length", "")
-            if not length.isdecimal() or "transfer-encoding" in request.headers:
+            if (
+                len(length) > 12
+                or not length.isascii()
+                or not length.isdecimal()
+                or "transfer-encoding" in request.headers
+            ):
                 return JSONResponse({"detail": "Content-Length required."}, 411)
-            if int(length) > LIMIT + 65536:
-                return JSONResponse({"detail": "Video exceeds upload limit."}, 413)
-        return await call_next(request)
+            if int(length) > (LIMIT + 65536 if video else 65536):
+                return JSONResponse({"detail": "Request exceeds size limit."}, 413)
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Cross-Origin-Resource-Policy"] = "same-site"
+        return response
 
     if cloud:
         app.add_middleware(Gate, cloud=cloud)

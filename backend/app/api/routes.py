@@ -93,7 +93,7 @@ def router(repo, sessions):
         session_id: ResourceId | None = None,
         worker_id: int | None = Query(None, ge=1, le=2147483647),
         limit: int = Query(50, ge=1, le=100),
-        offset: int = Query(0, ge=0),
+        offset: int = Query(0, ge=0, le=2147483647),
     ):
         return repo.search(
             q,
@@ -207,7 +207,7 @@ def router(repo, sessions):
                 while chunk := await file.read(1024 * 1024):
                     temp.write(chunk)
                 key = sessions.reserve(source, camera, threshold)
-            except Exception as exc:
+            except BaseException as exc:
                 path.unlink(missing_ok=True)
                 if isinstance(exc, ValueError):
                     raise HTTPException(409, str(exc)) from exc

@@ -13,6 +13,8 @@ def period(days, end=None):
     end = end or today
     if end > today:
         raise HTTPException(422, "Choose today or a past date.")
+    if end.toordinal() < days:
+        raise HTTPException(422, "Choose a later end date.")
     return end - timedelta(days=days - 1), end
 
 
