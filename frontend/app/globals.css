@@ -1591,3 +1591,72 @@ label:focus-within:has(input[type="file"]) {
     margin-block: 9px;
   }
 }
+
+.demo-guide {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 20px 24px;
+  border-left: 4px solid var(--orange);
+}
+.demo-guide .eyebrow {
+  color: #994400;
+  margin-bottom: 4px;
+}
+.demo-guide .actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.demo-guide a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  font-size: 13px;
+  font-weight: 570;
+  background: #f5f4f0;
+  border-radius: 8px;
+}
+.demo-guide a:hover {
+  background: #ffe3cc;
+}
+.demo-guide b {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  background: var(--ink);
+  color: #fff;
+  border-radius: 50%;
+  font-size: 11px;
+}
+.zone-frame button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}
+.zone-frame button:hover {
+  background: #fff;
+}
+.viewer .panel-title h2 {
+  min-width: 0;
+}
+.file strong,
+.notice,
+.reply p,
+.question,
+.details strong {
+  overflow-wrap: anywhere;
+}
+.file strong {
+  max-width: 100%;
+}
+@media (max-width: 560px) {
+  .demo-guide {
+    padding: 16px;
+  }
+  .demo-guide .actions {
+    justify-content: flex-start;
+  }
+}

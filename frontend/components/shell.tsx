@@ -190,7 +190,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               title="System status"
             >
               <Server size={17} />
-              <span>Local server</span>
+              <span>{health?.demo ? "Demo workspace" : "Local server"}</span>
               <i className={"dot " + (health ? "green" : error ? "red" : "")} />
             </Link>
             <Link
@@ -236,7 +236,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               >
                 {open ? <X /> : <Menu />}
               </Button>
-              <span className="crumb">Workspace</span>
+              <span className="crumb">
+                {health?.demo ? "Local demo" : "Workspace"}
+              </span>
               <ChevronRight className="crumb" size={14} />
               <strong>{routes.find((r) => r.href === path)?.label}</strong>
             </div>

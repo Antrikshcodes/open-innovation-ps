@@ -98,6 +98,7 @@ export default function Page() {
       set(points.map((v, i) => (vertex === i ? p : v)));
       pick(null);
     } else if (points.length < 32) set([...points, p]);
+    else fail("The boundary has 32 vertices. Move or undo an existing point.");
   }
   async function mutate(
     action: () => Promise<unknown>,
@@ -260,6 +261,33 @@ export default function Page() {
                   aria-label={"Move point " + (i + 1)}
                   aria-pressed={vertex === i}
                   key={i}
+                  title="Select to relocate, use arrow keys to nudge, or Delete to remove"
+                  onKeyDown={(e) => {
+                    const step = e.shiftKey ? 0.05 : 0.005;
+                    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+                    if (["Delete", "Backspace"].includes(e.key)) {
+                      e.preventDefault();
+                      set(points.filter((_, j) => j !== i));
+                      pick(null);
+                      return;
+                    }
+                    const dx =
+                      Number(e.key === "ArrowRight") -
+                      Number(e.key === "ArrowLeft");
+                    const dy =
+                      Number(e.key === "ArrowDown") -
+                      Number(e.key === "ArrowUp");
+                    if (dx || dy) {
+                      e.preventDefault();
+                      set(
+                        points.map((v, j) =>
+                          j === i
+                            ? [clamp(x + dx * step), clamp(y + dy * step)]
+                            : v,
+                        ),
+                      );
+                    }
+                  }}
                   onClick={() => pick(i === vertex ? null : i)}
                   style={{ left: x * 100 + "%", top: y * 100 + "%" }}
                 >
@@ -291,6 +319,7 @@ export default function Page() {
               {vertex === null
                 ? "Click to add points. Select a numbered point and click elsewhere to move it. The final edge closes automatically."
                 : "Click where point " + (vertex + 1) + " should move."}{" "}
+              Use arrow keys to move a focused point or Delete to remove it.
               Reference frames stay in this browser.
             </small>
             <div className="actions">
@@ -317,7 +346,10 @@ export default function Page() {
               >
                 Redraw
               </Button>
-              <small>{points.length} / 32 vertices</small>
+              <small role="status">
+                {points.length} / 32 vertices{" "}
+                {points.length < 3 && "· Add at least three"}
+              </small>
             </div>
             <details>
               <summary>Enter coordinates by keyboard</summary>
@@ -343,7 +375,10 @@ export default function Page() {
                     />
                   </label>
                 ))}
-                <Button size="sm">
+                <Button
+                  size="sm"
+                  disabled={vertex === null && points.length >= 32}
+                >
                   {vertex === null ? "Add point" : "Move point"}
                 </Button>
               </form>
@@ -418,7 +453,7 @@ export default function Page() {
               Boundary points count as inside. Use the same camera view and crop
               for monitoring.
             </small>
-            <Button disabled={busy || points.length < 3}>
+            <Button disabled={busy || points.length < 3 || !name.trim()}>
               {editing ? "Update zone" : "Save zone"}
             </Button>
           </form>

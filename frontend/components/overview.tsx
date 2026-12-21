@@ -150,6 +150,30 @@ export default function Overview({
       )}
       {s && (
         <div className="stack">
+          {!analytics && health?.demo && (
+            <section className="demo-guide panel">
+              <div>
+                <div className="eyebrow">Local demo</div>
+                <h2>From footage to a reviewed incident</h2>
+                <small>
+                  This run is isolated. Restart demo mode for a fresh workspace.
+                </small>
+              </div>
+              <div className="actions">
+                {[
+                  ["/zones", "Set a boundary"],
+                  ["/monitor?mode=upload", "Analyze clip"],
+                  ["/incidents", "Review"],
+                  ["/analytics", "See trends"],
+                ].map(([href, label], i) => (
+                  <Link key={href} href={href}>
+                    <b>{i + 1}</b>
+                    {label}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
           {!analytics && <Sessions sessions={s.active || []} />}
           <div className="tiles">
             {analytics ? (
