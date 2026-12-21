@@ -742,6 +742,9 @@ a.entry > svg:first-child {
   font-size: 13px;
 }
 .plot {
+  /* Keep the previous SVG within its grid cell during ResizeObserver updates. */
+  contain: inline-size;
+  overflow: clip;
   position: relative;
   height: 210px;
   padding: 8px 12px 24px;
