@@ -31,9 +31,18 @@ def check():
         expect(page.get_by_text("No incidents recorded")).to_be_visible()
         for width in [1440, 1024, 390]:
             page.set_viewport_size({"width": width, "height": 920})
-            assert page.evaluate(
-                "document.documentElement.scrollWidth<=window.innerWidth"
-            ), width
+            # Wait for loaded fonts and ResizeObserver-driven chart sizing.
+            page.evaluate(
+                "document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))"
+            )
+            fit = "document.documentElement.scrollWidth <= window.innerWidth"
+            if not page.evaluate(fit):
+                print(
+                    page.evaluate("""Array.from(document.querySelectorAll('body *'))
+                .filter(n=>n.getBoundingClientRect().right>window.innerWidth)
+                .map(n=>[n.tagName,n.getAttribute('class'),n.getBoundingClientRect().right]).slice(0,20)""")
+                )
+            assert page.evaluate(fit), width
         page.get_by_role("link", name="Add camera").click()
         page.get_by_label("Camera name").fill("Test input")
         page.get_by_label("Site location").fill("Isolated test")
