@@ -86,5 +86,6 @@ if __name__ == "__main__":
         parser.error("Choose 1 to 9000 samples.")
     detector = Detector()
     detector.load()
-    if not inspect(detector, frames(args.clip, args.samples)):
+    workers = inspect(detector, frames(args.clip, args.samples))
+    if args.clip and not workers:
         raise SystemExit(2)

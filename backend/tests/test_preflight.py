@@ -23,3 +23,13 @@ def test_reject_bad_sample(tmp_path):
     clip.write_text("bad")
     with pytest.raises(ValueError):
         next(frames(clip, 2))
+
+
+def test_reel_checks_integrity_before_replacement(tmp_path):
+    from sample_clip import build
+
+    old = tmp_path / "synthetic-ppe-test.avi"
+    old.write_bytes(b"previous reel")
+    with pytest.raises(ValueError):
+        build(tmp_path, lambda name: b"invalid")
+    assert old.read_bytes() == b"previous reel"

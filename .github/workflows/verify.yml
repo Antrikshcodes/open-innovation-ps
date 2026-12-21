@@ -36,7 +36,8 @@ jobs:
         working-directory: backend
         run: |
           python download_model.py
-          python preflight.py
+          python sample_clip.py
+          python preflight.py data/samples/synthetic-ppe-test.avi
           python -m pytest -q
       - name: Check migrations and PostgreSQL tenant isolation
         working-directory: backend
