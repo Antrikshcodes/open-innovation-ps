@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import sqlite3
+import unicodedata
 from datetime import date
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -198,10 +199,12 @@ def router(repo, sessions, *, demo=None):
             repo.valid_camera, camera
         ):
             raise HTTPException(404, "Unknown camera profile.")
-        source = Path(file.filename or "").name.strip()
+        # Keep only a display name. Never persist a client path or directional controls.
+        source = Path((file.filename or "").replace("\\", "/")).name.strip()
         suffix = Path(source).suffix.lower()
         if (
             suffix not in SUFFIXES
+            or any(unicodedata.category(ch) in {"Cc", "Cf", "Cs"} for ch in source)
             or len(source) > 120
             or not (
                 file.content_type in (None, "application/octet-stream")
@@ -218,19 +221,33 @@ def router(repo, sessions, *, demo=None):
         await file.seek(0)
         if model.status()["state"] == "missing":
             raise HTTPException(503, "Install the PPE model first. See Settings.")
-        with NamedTemporaryFile(
-            dir=repo.root, prefix="upload-", suffix=suffix, delete=False
-        ) as temp:
-            path = Path(temp.name)
+        try:
+            key = sessions.reserve(source, camera, threshold)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+        def stage():
+            path = None
             try:
-                while chunk := await file.read(1024 * 1024):
-                    temp.write(chunk)
-                key = sessions.reserve(source, camera, threshold)
-            except BaseException as exc:
-                path.unlink(missing_ok=True)
-                if isinstance(exc, ValueError):
-                    raise HTTPException(409, str(exc)) from exc
+                with NamedTemporaryFile(
+                    dir=repo.root, prefix="upload-", suffix=suffix, delete=False
+                ) as temp:
+                    path = Path(temp.name)
+                    while chunk := file.file.read(1024 * 1024):
+                        temp.write(chunk)
+                return path
+            except BaseException:
+                if path:
+                    path.unlink(missing_ok=True)
                 raise
+
+        try:
+            path = await run_in_threadpool(stage)
+        except BaseException as exc:
+            sessions.discard_reservation(key)
+            if isinstance(exc, OSError):
+                raise HTTPException(507, "Cannot save upload. Check available disk space.") from exc
+            raise
         tasks.add_task(sessions.video, key, path)
         return {"id": key}
 
