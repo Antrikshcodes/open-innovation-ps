@@ -16,6 +16,15 @@ SUFFIXES = {".mp4", ".mov", ".webm", ".avi", ".mkv"}
 LOGGER = logging.getLogger(__name__)
 
 
+def video_header(suffix: str, data: bytes) -> bool:
+    """Reject mismatched containers and text playlists before passing files to a codec."""
+    if suffix in {".mp4", ".mov"}:
+        return data[4:8] in {b"ftyp", b"moov", b"mdat", b"wide", b"free"}
+    if suffix == ".avi":
+        return data[:4] == b"RIFF" and data[8:12] == b"AVI "
+    return suffix in {".webm", ".mkv"} and data.startswith(bytes.fromhex("1a45dfa3"))
+
+
 def decode_frame(raw):
     if not raw or len(raw) > 2_000_000:
         raise ValueError("Expected a JPEG up to 2 MB.")

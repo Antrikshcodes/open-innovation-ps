@@ -192,7 +192,9 @@ def test_bad_video_cleanup(client, tmp_path):
     assert (
         client.post(url, files={"file": ("a.mp4", b"", "video/mp4")}).status_code == 413
     )
-    job = client.post(url, files={"file": ("a.mp4", b"abc", "video/mp4")}).json()
+    job = client.post(
+        url, files={"file": ("a.mp4", b"0000ftypbroken", "video/mp4")}
+    ).json()
     assert client.get("/api/video/" + job["id"]).json()["state"] == "failed"
     assert not list(tmp_path.glob("upload-*"))
     with pytest.raises(ValueError):
@@ -217,3 +219,18 @@ def test_checkpoint():
     loaded = model.net
     model.load()
     assert model.net is loaded
+
+
+@pytest.mark.parametrize(
+    "name,content",
+    [
+        ("fake.mp4", b"#EXTM3U"),
+        ("fake.avi", b"RIFF0000WAVE"),
+        ("fake.webm", b"not a video"),
+    ],
+)
+def test_header_mismatch(client, name, content):
+    response = client.post(
+        "/api/video/analyze", files={"file": (name, content, "video/mp4")}
+    )
+    assert response.status_code == 415

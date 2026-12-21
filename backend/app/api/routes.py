@@ -19,7 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from app.config import FPS, LIMIT, ORIGINS
 from app.detection.pipeline import Pipeline
 from app.schemas import Camera, Incident, Kind, Review, Severity, Status
-from app.services.media import SUFFIXES, decode_frame
+from app.services.media import SUFFIXES, decode_frame, video_header
 
 
 def require(value):
@@ -122,13 +122,19 @@ def router(repo, sessions):
         if (
             suffix not in SUFFIXES
             or len(source) > 120
-            or not (file.content_type or "").startswith("video/")
+            or not (
+                file.content_type in (None, "application/octet-stream")
+                or file.content_type.startswith("video/")
+            )
         ):
             raise HTTPException(
                 415, "Choose an MP4, MOV, WebM, MKV or AVI video with a short filename."
             )
         if not file.size or file.size > LIMIT:
             raise HTTPException(413, "Empty video or file exceeds upload limit.")
+        if not video_header(suffix, await file.read(12)):
+            raise HTTPException(415, "Video header does not match its extension.")
+        await file.seek(0)
         if model.status()["state"] == "missing":
             raise HTTPException(503, "Install the PPE model first. See Settings.")
         with NamedTemporaryFile(
