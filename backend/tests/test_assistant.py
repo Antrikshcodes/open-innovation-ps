@@ -1,0 +1,79 @@
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+
+
+class Reply:
+    def __init__(self, topic):
+        self.topic = topic
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return {
+            "status": "completed",
+            "output": [
+                {
+                    "type": "message",
+                    "content": [
+                        {
+                            "type": "output_text",
+                            "text": json.dumps({"topic": self.topic, "days": 1}),
+                        }
+                    ],
+                }
+            ],
+        }
+
+
+@pytest.mark.parametrize(
+    "topic",
+    [
+        "summary",
+        "camera",
+        "categories",
+        "zone",
+        "helmet",
+        "latest",
+        "compliance",
+        "unsupported",
+        "unexpected",
+    ],
+)
+def test_assistant(tmp_path, monkeypatch, topic):
+    api = TestClient(create_app(tmp_path))
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    path = "/api/assistant"
+    body = {"question": "How many reports today?"}
+    assert api.post(path, json=body).status_code == 503
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+
+    def respond(url, **kwargs):
+        assert "private gate" not in str(kwargs["json"])
+        assert not kwargs["json"]["store"]
+        return Reply(topic)
+
+    monkeypatch.setattr(httpx, "post", respond)
+    item = api.post(
+        "/api/incidents",
+        json={
+            "type": "Helmet not detected",
+            "confidence": 0.75,
+            "severity": "High",
+            "source": "private gate",
+            "description": "test",
+        },
+    ).json()
+    result = api.post(path, json=body)
+    if topic == "unexpected":
+        assert result.status_code == 502
+    elif topic in ("compliance", "unsupported", "zone"):
+        assert result.json()["references"] == []
+    else:
+        assert result.json()["references"][0]["id"] == item["id"]
+    assert "test-only" not in result.text

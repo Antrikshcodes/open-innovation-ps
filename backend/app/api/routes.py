@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import sqlite3
 from datetime import date
 from pathlib import Path
@@ -21,6 +22,7 @@ from app.config import FPS, LIMIT, ORIGINS
 from app.detection.pipeline import Pipeline
 from app.schemas import Camera, Incident, Kind, ResourceId, Review, Severity, Status
 from app.services.analytics import aggregate, period
+from app.services.assistant import Question, answer
 from app.services.media import SUFFIXES, decode_frame, video_header
 
 
@@ -38,10 +40,15 @@ def router(repo, sessions):
     def health():
         return {
             "status": "online",
+            "assistant": bool(os.getenv("OPENAI_API_KEY")),
             "model": model.status(),
             "upload_mb": LIMIT // 1048576,
             "sample_fps": FPS,
         }
+
+    @api.post("/api/assistant")
+    def assistant(body: Question):
+        return answer(repo, body)
 
     @api.post("/api/model/load")
     def load():
