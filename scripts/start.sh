@@ -17,7 +17,7 @@ if [[ "${1:-}" == "--demo" ]]; then
   mkdir -p backend/data/demos
   export SITEGUARD_DATA
   SITEGUARD_DATA="$(mktemp -d "$PWD/backend/data/demos/session.XXXXXXXX")"
-  export SITEGUARD_STORAGE=local SITEGUARD_DEMO=1 OPENAI_API_KEY="" NEXT_TELEMETRY_DISABLED=1
+  export SITEGUARD_STORAGE=local SITEGUARD_DEMO=1 SITEGUARD_ENGINE=opencv OPENAI_API_KEY="" NEXT_TELEMETRY_DISABLED=1
   echo "Isolated local rehearsal. Records stay in $SITEGUARD_DATA"
 elif [[ $# != 0 ]]; then
   echo "Usage: bash scripts/start.sh [--demo]" >&2
