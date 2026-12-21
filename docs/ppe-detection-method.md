@@ -6,6 +6,10 @@ The pipeline records the decoded input dimensions, then limits the analysis imag
 
 Every rectangle uses left, top, right, bottom in pixels. Use `width`, `height` with detection `box`, worker, gear or machine `bbox` and the returned JPEG. Stored incident boxes stay in evidence coordinates. The frontend scales the worker spotlight with the same centered aspect ratio. For the original input, use `source_width`, `source_height` and each object's `source_bbox`. The conversion scales the rounded preview edges independently, so expect pixel quantization. For a webcam the source is the JPEG sent by the browser, capped at 960 pixels on the long side.
 
+## Optional second pass
+
+For uploads only, [experimental rechecking](ppe-comparison.md) adds eligible equipment proposals before track formation. The crop never supplies people or machines. It is evaluated with the same detector, thresholds and worker assignment. The track advances once for the entire sampled frame.
+
 ## Track formation
 
 1. Filter people at 0.50 by default. Keep the stronger of almost identical person boxes at IoU ≥ 0.97.

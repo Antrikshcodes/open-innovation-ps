@@ -71,8 +71,8 @@ A monitor result includes session_id, camera_id, machinery and zones. Worker obs
 | POST | /api/cameras | JSON name, location and device_id from browser enumeration. Duplicate name or device returns 409 |
 | DELETE | /api/cameras/{id} | Remove an idle profile. Returns 204, or 409 if monitoring |
 | POST | /api/video/analyze | Multipart field file, Content-Length required. Returns 202 with job id. One upload job at a time. A competing reservation returns 409. Empty or oversized uploads return 413, invalid containers or names return 415 and a staging storage error returns 507 |
-| GET | /api/video/current | Active upload identity, source, profile, threshold and progress, or null. Use to reconnect after a reload |
-| GET | /api/video/{id} | State, progress (null if duration unavailable), samples, summary, latest frame and error. Supply after=N with the last sample count to omit an unchanged preview |
+| GET | /api/video/current | Active upload identity, source, profile, threshold, recheck flag and progress, or null. Use to reconnect after a reload |
+| GET | /api/video/{id} | State, recheck flag, progress (null if duration unavailable), samples, summary, latest frame and error. Supply after=N with the last sample count to omit an unchanged preview |
 | DELETE | /api/video/{id} | Request cancellation and keep polling until terminal state. A running frame can finish. Existing reports are retained |
 
 Upload summary fields are workers, helmets, vests, compliant, uncertain and violation. Workers are observations. Positive gear counts use attributed detections from each sample. The last three fields describe the more conservative temporal PPE decision and sum to workers. Counters include samples skipped by polling. DELETE is cooperative and cannot cancel an already running model call.
@@ -94,6 +94,17 @@ Manual incident body example for a test database only
 
 The alternative type is `Vest not detected`. Confidence is 0–1, severity is High or Medium and bbox is optional. Validation errors return 422. The UI provides human review. An Open alert is a detection candidate, not a confirmed violation.
 
+## Optional PPE recheck
+
+Use `POST /api/video/analyze?camera=upload&recheck=true` with a video in the multipart `file` field. Default false. An invalid boolean returns 422. The flag is local to a single job. It does not affect webcam sessions, the synthetic reel or subsequent submissions. Read it back from the current-job endpoint when reconnecting. While using the isolated console, the companion API listens on 8100.
+
+```bash
+curl -fsS -F "file=@/absolute/path/to/approved.mp4" \
+  "http://127.0.0.1:8100/api/video/analyze?camera=upload&recheck=true"
+```
+
+With rechecking enabled, the model can run on up to two upper-body crops per sample. A qualifying cue from a crop has `rechecked: true`. Each cue can count only once in that sample. Gear includes the accepted class name, score in `confidence`, consecutive `samples` capped at three, and a nullable uncertainty reason. On the trigger frame, `trigger_scores` and `trigger_rechecks` run oldest first. The incident description identifies crop-derived trigger scores. See [measured tradeoffs](ppe-comparison.md).
+
 ## Streaming
 
 Connect to `ws://127.0.0.1:8000/ws/monitor`. Optionally append `?camera=<saved-id>` after selecting that browser device. Wait for JSON containing ready and session. Send one binary JPEG up to 2 MB and 1920 pixels per side, then wait for a JSON response before sending another. A 30 second idle timeout closes the session. The client stops capture if no response arrives for 45 seconds. One stream per profile and four active sessions per worker are permitted, including video analysis. Close the socket and stop browser tracks to stop monitoring.
@@ -105,11 +116,11 @@ Both WebSocket responses and a job's latest field contain the following.
 | timestamp, offset | Analysis time in UTC, video time in seconds or null for webcam |
 | width, height | Annotated frame dimensions after resizing |
 | preview | Base64 JPEG without a data URL prefix |
-| detections | Relevant raw classes with label, score and box |
+| detections | Relevant classes with label, score, box, source_bbox and rechecked flag |
 | workers | Per-track bbox, confidence, state, helmet and vest observations and alerts |
 | incidents, count | Reports generated in this sample and cumulative session count |
 
-All boxes use pixels [left, top, right, bottom] relative to the returned frame. Error messages use an error field. Video state moves from queued to running and then complete, failed or cancelled. Jobs retain only their latest frame. The eight most recent jobs live in process memory. Polling can skip intermediate results, so use the incident list for the complete review queue.
+Boxes use pixels [left, top, right, bottom]. Preview box and bbox coordinates refer to the returned JPEG. Use source_bbox with source_width and source_height for the submitted video or webcam JPEG. A missing gear box is null. Error messages use an error field. Video state moves from queued to running and then complete, failed or cancelled. Jobs retain only their latest frame. The eight most recent jobs live in process memory. Polling can skip intermediate results, so use the incident list for the complete review queue.
 
 ## Counts and storage
 
