@@ -68,3 +68,22 @@ def test_missing_and_partial_config(monkeypatch):
     monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
     with pytest.raises(RuntimeError):
         Settings.load()
+
+
+def test_public_mode_and_query_adapter(tmp_path):
+    from app.main import create_app
+    from app.storage.postgres import Adapter, Row
+
+    assert TestClient(create_app(tmp_path)).get("/api/auth/status").json() == {
+        "storage": "local",
+        "authenticated": True,
+    }
+    row = Row(["id", "name", "owner_id", "rowid"], [1, "Gate", "private", 2])
+    assert dict(row) == {"id": 1, "name": "Gate"} and tuple(row) == (1, "Gate")
+
+    class Recording:
+        def execute(self, sql, params):
+            assert sql == "SELECT strpos(name,%s)"
+            assert params == ("?",)
+
+    Adapter(Recording()).execute("SELECT instr(name,?)", ("?",))

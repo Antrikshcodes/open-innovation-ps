@@ -83,7 +83,15 @@ class Repository(Zones):
 
     def event(self, message):
         with self.connection() as db:
-            db.execute("INSERT INTO events VALUES (?,?)", (now(), message))
+            db.execute(
+                "INSERT INTO events (timestamp,message) VALUES (?,?)", (now(), message)
+            )
+
+    def write_image(self, key, image):
+        (self.root / f"{key}.jpg").write_bytes(image)
+
+    def discard_image(self, key):
+        (self.root / f"{key}.jpg").unlink(missing_ok=True)
 
     def add(self, item: Incident, image: bytes | None = None):
         key = uuid4().hex
@@ -98,10 +106,11 @@ class Repository(Zones):
             resolved_at=None,
         )
         entry["bbox"] = json.dumps(item.bbox)
-        path = self.root / f"{key}.jpg"
+        stored = False
         try:
             if image:
-                path.write_bytes(image)
+                self.write_image(key, image)
+                stored = True
                 entry["evidence"] = f"/api/incidents/{key}/evidence"
             with self.connection() as db:
                 # All keys come from the fixed Incident model and server-managed fields.
@@ -112,12 +121,12 @@ class Repository(Zones):
                     tuple(entry.values()),
                 )
                 db.execute(
-                    "INSERT INTO events VALUES (?,?)",
+                    "INSERT INTO events (timestamp,message) VALUES (?,?)",
                     (entry["timestamp"], f"{item.type} · {item.source}"),
                 )
         except Exception:
-            if image:
-                path.unlink(missing_ok=True)
+            if stored:
+                self.discard_image(key)
             raise
         self.events.emit("created", entry)
         return dict(unpack(entry), reviews=[])
@@ -205,7 +214,7 @@ class Repository(Zones):
                     (uuid4().hex, key, timestamp, status, notes, resolution),
                 )
                 db.execute(
-                    "INSERT INTO events VALUES (?,?)",
+                    "INSERT INTO events (timestamp,message) VALUES (?,?)",
                     (now(), f"Incident {key[:8]} · {status}"),
                 )
         item = self.get(key)
@@ -221,10 +230,11 @@ class Repository(Zones):
         entry = dict(id=uuid4().hex, **camera.model_dump())
         with self.connection() as db:
             db.execute(
-                "INSERT INTO cameras VALUES (:id,:name,:location,:device_id)", entry
+                "INSERT INTO cameras (id,name,location,device_id) VALUES (?,?,?,?)",
+                (entry["id"], entry["name"], entry["location"], entry["device_id"]),
             )
             db.execute(
-                "INSERT INTO events VALUES (?,?)",
+                "INSERT INTO events (timestamp,message) VALUES (?,?)",
                 (now(), f"Camera added · {camera.name}"),
             )
         return entry
@@ -237,7 +247,7 @@ class Repository(Zones):
             if row:
                 db.execute("DELETE FROM zones WHERE camera_id=?", (key,))
                 db.execute(
-                    "INSERT INTO events VALUES (?,?)",
+                    "INSERT INTO events (timestamp,message) VALUES (?,?)",
                     (now(), f"Camera removed · {row[0]}"),
                 )
             return bool(row)
@@ -246,7 +256,7 @@ class Repository(Zones):
         if ok + violation + uncertain:
             with self.connection() as db:
                 db.execute(
-                    """INSERT INTO samples VALUES (?,?,?,?) ON CONFLICT(day) DO UPDATE SET
+                    """INSERT INTO samples (day,compliant,violation,uncertain) VALUES (?,?,?,?) ON CONFLICT(day) DO UPDATE SET
                 compliant=compliant+excluded.compliant, violation=violation+excluded.violation,
                 uncertain=uncertain+excluded.uncertain""",
                     (now()[:10], ok, violation, uncertain),

@@ -9,12 +9,17 @@ from app.api.zones import zone_routes
 from app.config import DATA, LIMIT, ORIGINS
 from app.detection.model import Detector
 from app.services.media import Sessions
+from app.storage.cloud import Gate, Settings, Supabase, auth_routes
+from app.storage.postgres import PostgresRepository
 from app.storage.repository import Repository
 
 
 def create_app(root=DATA, model=None):
     app = FastAPI(title="SiteGuard AI", version="0.1.0")
-    repo = Repository(root)
+    config = Settings.load() if root == DATA else None
+    cloud = Supabase(config) if config else None
+    repo = PostgresRepository(root, cloud) if cloud else Repository(root)
+    app.include_router(auth_routes(cloud))
     sessions = Sessions(repo, model or Detector())
     app.include_router(router(repo, sessions))
     app.include_router(zone_routes(repo))
@@ -35,8 +40,11 @@ def create_app(root=DATA, model=None):
                 return JSONResponse({"detail": "Video exceeds upload limit."}, 413)
         return await call_next(request)
 
+    if cloud:
+        app.add_middleware(Gate, cloud=cloud)
     app.add_middleware(
         CORSMiddleware,
+        allow_credentials=True,
         allow_origins=ORIGINS,
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
         allow_headers=["Content-Type"],

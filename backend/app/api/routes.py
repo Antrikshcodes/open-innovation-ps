@@ -15,7 +15,7 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from app.config import FPS, LIMIT, ORIGINS
@@ -128,6 +128,10 @@ def router(repo, sessions):
     @api.get("/api/incidents/{key}/evidence")
     def evidence(key: str):
         path = require(repo.evidence(key))
+        if isinstance(path, bytes):
+            return Response(
+                path, media_type="image/jpeg", headers={"Cache-Control": "no-store"}
+            )
         if not path.is_file():
             raise HTTPException(404, "Evidence unavailable.")
         return FileResponse(
@@ -236,7 +240,8 @@ def router(repo, sessions):
             await run_in_threadpool(model.load)
             source = "Browser webcam"
             if camera:
-                saved = next((c for c in repo.cameras() if c["id"] == camera), None)
+                registered = await run_in_threadpool(repo.cameras)
+                saved = next((c for c in registered if c["id"] == camera), None)
                 if not saved:
                     raise ValueError("Camera no longer registered.")
                 source = saved["name"]
