@@ -53,7 +53,7 @@ Use the reserved profile `upload` for footage, `default` for the default browser
 
 Incident filters also accept zone_id, camera_id, session_id and worker_id. Use session_id and worker_id together because IDs restart per stream. Additional types are Restricted zone entry and Potential proximity risk. A review PATCH can include notes and resolution. The detail response includes an ordered reviews list. Acknowledged and Resolved are additional statuses. Resolving requires nonempty resolution text. The previous values remain in review history.
 
-A monitor result includes session_id, camera_id, machinery and zones. Worker observations include the list of zone IDs and nearby machine IDs. The events socket emits a snapshot with active, changes and sequence fields. Each change carries its kind, sequence and an incident summary. The client refreshes affected lists on a change and after reconnect. A server restart resets sequence numbers.
+A monitor result includes session_id, camera_id, machinery and zones. Worker observations include the list of zone IDs and nearby machine IDs. The events socket emits a snapshot with active, changes, sequence and workspace fields. The opaque workspace identifier is scoped to a repository instance. If it changes after reconnect, discard cached results and return to Overview. Each change carries its kind, sequence and an incident summary. The client refreshes affected lists on a change and after reconnect. A server restart resets sequence numbers.
 
 ## HTTP
 
@@ -70,10 +70,10 @@ A monitor result includes session_id, camera_id, machinery and zones. Worker obs
 | GET | /api/cameras | Saved browser devices and active monitoring status |
 | POST | /api/cameras | JSON name, location and device_id from browser enumeration. Duplicate name or device returns 409 |
 | DELETE | /api/cameras/{id} | Remove an idle profile. Returns 204, or 409 if monitoring |
-| POST | /api/video/analyze | Multipart field file, Content-Length required. Returns 202 with job id. One upload job at a time |
+| POST | /api/video/analyze | Multipart field file, Content-Length required. Returns 202 with job id. One upload job at a time. A competing reservation returns 409. Empty or oversized uploads return 413, invalid containers or names return 415 and a staging storage error returns 507 |
 | GET | /api/video/current | Active upload identity, source, profile, threshold and progress, or null. Use to reconnect after a reload |
 | GET | /api/video/{id} | State, progress (null if duration unavailable), samples, summary, latest frame and error. Supply after=N with the last sample count to omit an unchanged preview |
-| DELETE | /api/video/{id} | Request cancellation before the next sampled frame. Existing reports are retained |
+| DELETE | /api/video/{id} | Request cancellation and keep polling until terminal state. A running frame can finish. Existing reports are retained |
 
 Upload summary fields are workers, helmets, vests, compliant, uncertain and violation. Workers are observations. Positive gear counts use attributed detections from each sample. The last three fields describe the more conservative temporal PPE decision and sum to workers. Counters include samples skipped by polling. DELETE is cooperative and cannot cancel an already running model call.
 

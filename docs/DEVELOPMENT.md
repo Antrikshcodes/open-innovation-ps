@@ -26,14 +26,14 @@ The standalone model tests use installed weights. The real WebSocket test also r
 | Python | Storage, review history, filtering, auth, geometry, tracking, ambiguous detections, duplicate suppression, concurrency, decoding, sessions, reports and assistant intent validation |
 | Inference | Direct PyTorch preflight on CPU and real OpenCV worker, helmet and vest detections streamed over a test socket. Controlled fixtures exercise sustained negative labels and proximity rules |
 | Postgres | Two simulated users, tenant separation, data access and aggregate checks on disposable PostgreSQL |
-| UI | Eight rendering, timeline and error-handling tests, ESLint, strict TypeScript and a production webpack build |
+| UI | Nine rendering, timeline, grouped shortcut and error-handling tests, ESLint, strict TypeScript and a production webpack build |
 | Chromium | Responsive overview, menu, virtual camera start/stop, video upload, detector-generated zone evidence, status changes, persisted preference, zone edits and deletion, CSV, PDF, cited answer, resolution, camera removal, reset, guided synthetic analysis, JPEG decode, focus and timeline review |
 
-Workflow dispatch also requests a hosted macOS CPU run. Hosted runners can queue. No workflow tests a physical webcam or proves MPS usage. Browser artifacts include empty overview screenshots and a timeline view with the media area masked. The workflow exercises a local test account configuration. The synthetic media attribution and restrictions apply to the reel, which stays outside Git.
+Workflow dispatch also requests a hosted macOS CPU run. Hosted runners can queue. No workflow tests a physical webcam or proves MPS usage. Browser artifacts include empty overview screenshots and timeline and monitor views with the media areas masked. The workflow exercises a local test account configuration. The synthetic media attribution and restrictions apply to the reel, which stays outside Git.
 
 ## Stage readiness
 
-With the [synthetic rehearsal](pitch/demo-checklist.md) running and empty, run `bash scripts/check.sh --pitch`. The check uses the fixed loopback addresses of the demo, verifies the local sample digest and checks for prior activity or configured profiles before requesting a model load. It fails if the API reports a different workspace, storage mode or detector runtime. The check never creates a zone, uploads a clip or resets the workspace. Test its failure paths with `(cd backend && .venv/bin/python -m pytest -q tests/test_pitch_check.py)`.
+Use [the judge checklist](demo-readiness-checklist.md) and `bash scripts/start.sh --pitch` for combined startup. With a synthetic rehearsal already running and empty, use `bash scripts/check.sh --pitch` to repeat the checks. The check uses the fixed loopback addresses of the demo, verifies the local sample digest and checks for prior activity or configured profiles before requesting a model load. It fails if the API reports a different workspace, storage mode or detector runtime. The check never creates a zone, uploads a clip or resets the workspace. Test its failure paths with `(cd backend && .venv/bin/python -m pytest -q tests/test_pitch_check.py)`.
 
 The [Chromium test](../backend/tests/browser_smoke.py) runs the real guided analysis after reset. It selects a marker with simultaneous alerts and verifies that **Next alert** changes worker while keeping that marker selected. It saves a note, checks the reviewed state and selects the open queue.
 
