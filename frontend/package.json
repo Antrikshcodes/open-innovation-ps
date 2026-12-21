@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "test": "node --import tsx --test tests/*.test.tsx",
-    "dev": "next dev --hostname 127.0.0.1",
+    "dev": "next dev --webpack --hostname 127.0.0.1",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "build": "next build --webpack",

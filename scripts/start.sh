@@ -6,7 +6,8 @@ if [[ ! -x backend/.venv/bin/python || ! -x frontend/node_modules/.bin/next ]]; 
   echo "Run bash scripts/setup.sh first." >&2
   exit 1
 fi
-web_mode=dev
+# Native filesystem event streams can be unavailable in restricted macOS sessions.
+web_args=(dev --webpack)
 api_port=8000
 web_port=3000
 export SITEGUARD_DEMO=0
@@ -15,7 +16,7 @@ if [[ "${1:-}" == "--demo" ]]; then
     echo "Run (cd frontend && npm run build) before the presentation." >&2
     exit 1
   fi
-  web_mode=start
+  web_args=(start)
   umask 077
   web_port=3100
   api_port=8100
@@ -25,6 +26,8 @@ if [[ "${1:-}" == "--demo" ]]; then
 elif [[ $# != 0 ]]; then
   echo "Usage: bash scripts/start.sh [--demo]" >&2
   exit 2
+else
+  export WATCHPACK_POLLING="${WATCHPACK_POLLING:-1200}"
 fi
 api_pid=""
 web_pid=""
@@ -40,7 +43,7 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 (cd backend && exec .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port "$api_port" --ws-max-size 2000000 --ws-max-queue 2 --ws-per-message-deflate false) &
 api_pid=$!
-(cd frontend && exec node_modules/.bin/next "$web_mode" --hostname 127.0.0.1 --port "$web_port") &
+(cd frontend && exec node_modules/.bin/next "${web_args[@]}" --hostname 127.0.0.1 --port "$web_port") &
 web_pid=$!
 echo "Open http://127.0.0.1:$web_port when ready. Press Ctrl+C to stop both services."
 while kill -0 "$api_pid" 2>/dev/null && kill -0 "$web_pid" 2>/dev/null; do

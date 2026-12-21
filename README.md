@@ -46,7 +46,7 @@ bash scripts/setup.sh
 bash scripts/start.sh
 ```
 
-Keep the terminal open and visit [the dashboard](http://127.0.0.1:3000). Use Ctrl+C to stop both services. On later runs, only the start command is needed.
+The development launcher uses Webpack with a 1.2-second polling interval so local editing works when macOS restricts filesystem events. Keep the terminal open and visit [the dashboard](http://127.0.0.1:3000). Use Ctrl+C to stop both services. On later runs, only the start command is needed.
 
 ### Manual setup
 
@@ -69,7 +69,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```bash
 cd frontend
 npm ci
-npm run dev
+WATCHPACK_POLLING=1200 npm run dev
 ```
 
 Open [SiteGuard](http://127.0.0.1:3000) and choose **Settings → Load and verify model**. The API and dashboard work without weights, but detection remains unavailable. See [API health](http://127.0.0.1:8000/health) and [interactive API documentation](http://127.0.0.1:8000/docs). No Supabase account, keys or cloud inference service are required. Initial package and model downloads require internet.
