@@ -268,3 +268,18 @@ def test_known_samples_exclude_uncertainty(tmp_path):
     assert stats["compliance"] == 80 and stats["uncertain"] == 13
     assert stats["trend"][-2]["compliance"] is None
     assert stats["trend"][-1]["compliance"] == 80
+
+
+def test_failed_record_does_not_leave_evidence(tmp_path, monkeypatch):
+    from app.schemas import Incident
+    from app.storage.repository import Repository
+
+    repo = Repository(tmp_path)
+
+    def fail():
+        raise OSError("Database unavailable")
+
+    monkeypatch.setattr(repo, "connection", fail)
+    with pytest.raises(OSError):
+        repo.add(Incident(**incident), b"test evidence")
+    assert not list(tmp_path.glob("*.jpg"))

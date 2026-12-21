@@ -58,19 +58,25 @@ class Repository:
             id=key, timestamp=now(), **item.model_dump(), status="Open", evidence=None
         )
         entry["bbox"] = json.dumps(item.bbox)
-        if image:
-            (self.root / f"{key}.jpg").write_bytes(image)
-            entry["evidence"] = f"/api/incidents/{key}/evidence"
-        with self.connection() as db:
-            db.execute(
-                """INSERT INTO incidents VALUES
-            (:id,:timestamp,:source,:type,:confidence,:severity,:description,:bbox,:offset,:status,:evidence)""",
-                entry,
-            )
-            db.execute(
-                "INSERT INTO events VALUES (?,?)",
-                (entry["timestamp"], f"{item.type} · {item.source}"),
-            )
+        path = self.root / f"{key}.jpg"
+        try:
+            if image:
+                path.write_bytes(image)
+                entry["evidence"] = f"/api/incidents/{key}/evidence"
+            with self.connection() as db:
+                db.execute(
+                    """INSERT INTO incidents VALUES
+                (:id,:timestamp,:source,:type,:confidence,:severity,:description,:bbox,:offset,:status,:evidence)""",
+                    entry,
+                )
+                db.execute(
+                    "INSERT INTO events VALUES (?,?)",
+                    (entry["timestamp"], f"{item.type} · {item.source}"),
+                )
+        except Exception:
+            if image:
+                path.unlink(missing_ok=True)
+            raise
         return unpack(entry)
 
     def get(self, key):
@@ -84,15 +90,20 @@ class Repository:
             return self.root / f"{item['id']}.jpg"
 
     def search(self, q="", kind=None, status=None, severity=None, limit=50, offset=0):
-        conditions = [
-            "instr(lower(id||' '||source||' '||type||' '||description),lower(?))>0"
-        ]
-        params = [q]
+        conditions = []
+        params = []
+        if q.strip():
+            conditions.append(
+                "instr(lower(id||' '||source||' '||type||' '||description),lower(?))>0"
+            )
+            params.append(q.strip())
         for col, value in [("type", kind), ("status", status), ("severity", severity)]:
             if value:
                 conditions.append(col + "=?")
                 params.append(value)
-        where = " FROM incidents WHERE " + " AND ".join(conditions)
+        where = " FROM incidents" + (
+            " WHERE " + " AND ".join(conditions) if conditions else ""
+        )
         with self.connection() as db:
             count = db.execute("SELECT count(*)" + where, params).fetchone()[0]
             rows = db.execute(
