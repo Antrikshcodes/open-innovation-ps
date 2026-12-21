@@ -18,7 +18,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.config import FPS, LIMIT, ORIGINS
 from app.detection.pipeline import Pipeline
-from app.schemas import Camera, Incident, Kind, Review, Severity, Status
+from app.schemas import Camera, Incident, Kind, ResourceId, Review, Severity, Status
 from app.services.media import SUFFIXES, decode_frame, video_header
 
 
@@ -65,10 +65,25 @@ def router(repo, sessions):
         type: Kind | None = None,
         status: Status | None = None,
         severity: Severity | None = None,
+        zone_id: ResourceId | None = None,
+        camera_id: ResourceId | None = None,
+        session_id: ResourceId | None = None,
+        worker_id: int | None = Query(None, ge=1, le=2147483647),
         limit: int = Query(50, ge=1, le=100),
         offset: int = Query(0, ge=0),
     ):
-        return repo.search(q, type, status, severity, limit, offset)
+        return repo.search(
+            q,
+            type,
+            status,
+            severity,
+            limit,
+            offset,
+            zone_id,
+            camera_id,
+            session_id,
+            worker_id,
+        )
 
     @api.post("/api/incidents", status_code=201)
     def add(body: Incident):
@@ -80,7 +95,16 @@ def router(repo, sessions):
 
     @api.patch("/api/incidents/{key}")
     def review(key: str, body: Review):
-        return require(repo.review(key, body.status))
+        if body.status == "Resolved" and not body.resolution.strip():
+            raise HTTPException(422, "Enter a resolution before closing the incident.")
+        return require(
+            repo.review(
+                key,
+                body.status,
+                body.notes.strip(),
+                body.resolution.strip() if body.status == "Resolved" else "",
+            )
+        )
 
     @api.get("/api/incidents/{key}/evidence")
     def evidence(key: str):

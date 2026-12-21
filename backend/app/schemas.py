@@ -5,8 +5,13 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
 ]
-Kind = Literal["Helmet not detected", "Vest not detected"]
-Status = Literal["Open", "Reviewed", "Dismissed"]
+Kind = Literal[
+    "Helmet not detected",
+    "Vest not detected",
+    "Restricted zone entry",
+    "Potential proximity risk",
+]
+Status = Literal["Open", "Reviewed", "Dismissed", "Acknowledged", "Resolved"]
 Severity = Literal["High", "Medium"]
 Coord = Annotated[int, Field(ge=0, le=16384)]
 Box = tuple[Coord, Coord, Coord, Coord]
@@ -16,7 +21,17 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
+ResourceId = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9_-]{1,64}$")]
+
+
 class Incident(Input):
+    camera_id: ResourceId | None = None
+    session_id: ResourceId | None = None
+    worker_id: int | None = Field(None, ge=1, le=2147483647)
+    machine_id: int | None = Field(None, ge=1, le=2147483647)
+    machine: Name | None = None
+    zone_id: ResourceId | None = None
+    zone_name: Name | None = None
     type: Kind
     source: Name
     confidence: float = Field(ge=0, le=1)
@@ -35,6 +50,8 @@ class Incident(Input):
 
 class Review(Input):
     status: Status
+    notes: str = Field(default="", max_length=2000)
+    resolution: str = Field(default="", max_length=1000)
 
 
 class Camera(Input):
@@ -46,7 +63,6 @@ class Camera(Input):
 
 
 Unit = Annotated[float, Field(ge=0, le=1)]
-ResourceId = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9_-]{1,64}$")]
 
 
 class Zone(Input):

@@ -29,6 +29,9 @@ class Repository(Zones):
         with self.connection() as db:
             db.executescript("""
             PRAGMA journal_mode=WAL;
+            CREATE TABLE IF NOT EXISTS reviews(id TEXT PRIMARY KEY,incident_id TEXT,timestamp TEXT,status TEXT,notes TEXT,resolution TEXT);
+            CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,source TEXT,camera_id TEXT,started TEXT,ended TEXT,workers INTEGER,incidents INTEGER);
+            CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY,created TEXT,kind TEXT,start_day TEXT,end_day TEXT,scope TEXT,total INTEGER,format TEXT);
             CREATE TABLE IF NOT EXISTS zones(id TEXT PRIMARY KEY,camera_id TEXT,name TEXT,severity TEXT,enabled INTEGER,reference TEXT,points TEXT);
             CREATE INDEX IF NOT EXISTS zones_camera ON zones(camera_id);
             CREATE TABLE IF NOT EXISTS incidents(
@@ -41,6 +44,29 @@ class Repository(Zones):
               day TEXT PRIMARY KEY, compliant INTEGER, violation INTEGER, uncertain INTEGER);
             CREATE TABLE IF NOT EXISTS events(timestamp TEXT,message TEXT);
             """)
+
+            existing = {r["name"] for r in db.execute("PRAGMA table_info(incidents)")}
+            for col in (
+                "camera_id",
+                "session_id",
+                "worker_id",
+                "machine_id",
+                "machine",
+                "zone_id",
+                "zone_name",
+                "notes",
+                "resolution",
+                "resolved_at",
+            ):
+                if col not in existing:
+                    dtype = "INTEGER" if col in ("worker_id", "machine_id") else "TEXT"
+                    db.execute(f"ALTER TABLE incidents ADD COLUMN {col} {dtype}")
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS incident_zone ON incidents(zone_id,timestamp)"
+            )
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS incident_session ON incidents(session_id,worker_id)"
+            )
 
     @contextmanager
     def connection(self):
@@ -59,7 +85,14 @@ class Repository(Zones):
     def add(self, item: Incident, image: bytes | None = None):
         key = uuid4().hex
         entry = dict(
-            id=key, timestamp=now(), **item.model_dump(), status="Open", evidence=None
+            id=key,
+            timestamp=now(),
+            **item.model_dump(),
+            status="Open",
+            evidence=None,
+            notes="",
+            resolution="",
+            resolved_at=None,
         )
         entry["bbox"] = json.dumps(item.bbox)
         path = self.root / f"{key}.jpg"
@@ -68,10 +101,12 @@ class Repository(Zones):
                 path.write_bytes(image)
                 entry["evidence"] = f"/api/incidents/{key}/evidence"
             with self.connection() as db:
+                # All keys come from the fixed Incident model and server-managed fields.
+                columns = ",".join(f'"{col}"' for col in entry)
+                slots = ",".join("?" for _ in entry)
                 db.execute(
-                    """INSERT INTO incidents VALUES
-                (:id,:timestamp,:source,:type,:confidence,:severity,:description,:bbox,:offset,:status,:evidence)""",
-                    entry,
+                    f"INSERT INTO incidents ({columns}) VALUES ({slots})",
+                    tuple(entry.values()),
                 )
                 db.execute(
                     "INSERT INTO events VALUES (?,?)",
@@ -81,27 +116,57 @@ class Repository(Zones):
             if image:
                 path.unlink(missing_ok=True)
             raise
-        return unpack(entry)
+        return dict(unpack(entry), reviews=[])
 
     def get(self, key):
         with self.connection() as db:
             row = db.execute("SELECT * FROM incidents WHERE id=?", (key,)).fetchone()
-            return unpack(row) if row else None
+            if not row:
+                return None
+            item = unpack(row)
+            item["reviews"] = [
+                dict(r)
+                for r in db.execute(
+                    "SELECT * FROM reviews WHERE incident_id=? ORDER BY timestamp DESC,rowid DESC",
+                    (key,),
+                )
+            ]
+            return item
 
     def evidence(self, key):
         item = self.get(key)
         if item and item["evidence"]:
             return self.root / f"{item['id']}.jpg"
 
-    def search(self, q="", kind=None, status=None, severity=None, limit=50, offset=0):
+    def search(
+        self,
+        q="",
+        kind=None,
+        status=None,
+        severity=None,
+        limit=50,
+        offset=0,
+        zone_id=None,
+        camera_id=None,
+        session_id=None,
+        worker_id=None,
+    ):
         conditions = []
         params = []
         if q.strip():
             conditions.append(
-                "instr(lower(id||' '||source||' '||type||' '||description),lower(?))>0"
+                "instr(lower(id||' '||source||' '||type||' '||description||' '||coalesce(zone_name,'')||' '||coalesce(notes,'')||' '||coalesce(session_id,'')),lower(?))>0"
             )
             params.append(q.strip())
-        for col, value in [("type", kind), ("status", status), ("severity", severity)]:
+        for col, value in [
+            ("type", kind),
+            ("status", status),
+            ("severity", severity),
+            ("zone_id", zone_id),
+            ("camera_id", camera_id),
+            ("session_id", session_id),
+            ("worker_id", worker_id),
+        ]:
             if value:
                 conditions.append(col + "=?")
                 params.append(value)
@@ -118,11 +183,23 @@ class Repository(Zones):
             )
             return {"total": count, "items": [unpack(r) for r in rows]}
 
-    def review(self, key, status):
+    def review(self, key, status, notes="", resolution=""):
+        timestamp = now()
         with self.connection() as db:
             if db.execute(
-                "UPDATE incidents SET status=? WHERE id=?", (status, key)
+                "UPDATE incidents SET status=?,notes=?,resolution=?,resolved_at=? WHERE id=?",
+                (
+                    status,
+                    notes,
+                    resolution,
+                    timestamp if status == "Resolved" else None,
+                    key,
+                ),
             ).rowcount:
+                db.execute(
+                    "INSERT INTO reviews (id,incident_id,timestamp,status,notes,resolution) VALUES (?,?,?,?,?,?)",
+                    (uuid4().hex, key, timestamp, status, notes, resolution),
+                )
                 db.execute(
                     "INSERT INTO events VALUES (?,?)",
                     (now(), f"Incident {key[:8]} · {status}"),

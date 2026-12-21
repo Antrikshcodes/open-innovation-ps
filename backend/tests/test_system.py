@@ -283,3 +283,52 @@ def test_failed_record_does_not_leave_evidence(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         repo.add(Incident(**incident), b"test evidence")
     assert not list(tmp_path.glob("*.jpg"))
+
+
+def test_review_history_and_track_filters(client):
+    entry = client.post(
+        "/api/incidents",
+        json=incident
+        | {
+            "camera_id": "default",
+            "session_id": "sample",
+            "worker_id": 7,
+            "zone_id": "west",
+        },
+    ).json()
+    path = "/api/incidents/" + entry["id"]
+    assert (
+        client.get(
+            "/api/incidents?zone_id=west&session_id=sample&worker_id=7&camera_id=default"
+        ).json()["total"]
+        == 1
+    )
+    assert client.get("/api/incidents?zone_id=east").json()["total"] == 0
+    assert (
+        client.patch(
+            path, json={"status": "Acknowledged", "notes": "Supervisor notified"}
+        ).status_code
+        == 200
+    )
+    assert client.patch(path, json={"status": "Resolved"}).status_code == 422
+    result = client.patch(
+        path, json={"status": "Resolved", "resolution": "Checked footage"}
+    ).json()
+    assert (
+        result["resolved_at"] and result["reviews"][1]["notes"] == "Supervisor notified"
+    )
+    assert client.patch(path, json={"status": "Open"}).json()["resolved_at"] is None
+
+
+def test_upgrade_old_database(tmp_path):
+    import sqlite3
+
+    from app.storage.repository import Repository
+
+    with sqlite3.connect(tmp_path / "siteguard.sqlite") as db:
+        db.execute(
+            "CREATE TABLE incidents(id TEXT PRIMARY KEY,timestamp TEXT,source TEXT,type TEXT,confidence REAL,severity TEXT,description TEXT,bbox TEXT,offset REAL,status TEXT,evidence TEXT)"
+        )
+        db.execute("INSERT INTO incidents(id,status,bbox) VALUES('old','Open','null')")
+    assert Repository(tmp_path).get("old")["zone_id"] is None
+    assert Repository(tmp_path).get("old")["status"] == "Open"
