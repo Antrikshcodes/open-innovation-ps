@@ -8,6 +8,14 @@ SiteGuard analyzes construction footage on a local workstation. Its **Risk timel
 
 [Three-minute demo](docs/DEMO.md) · [Product review](docs/PRODUCT-REVIEW.md) · [Phase 4 results and commits](docs/PHASE-4.md) · [Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [API](docs/API.md) · [Model card](docs/MODEL.md)
 
+## What the detector can verify
+
+[Measured results and reproduction commands](docs/cv-evaluation.md) · [MVP acceptance](docs/mvp-acceptance-report.md) · [Setup and 14-class audit](docs/model-setup.md) · [Worker matching](docs/ppe-detection-method.md) · [Why the original reel triggered only zones](docs/cv-gap-analysis.md)
+
+On 90 labeled RF100 test images, the CPU detector matched 200 of 214 people, 163 of 195 helmets and 101 of 129 vests at IoU ≥ 0.50. It missed 17 of 24 no-helmet labels and 35 of 61 no-vest labels. Worker matching further reduces recall. These are box measurements. Neither real construction video produced a confirmed PPE episode. An interview triggered two contextually inappropriate alerts.
+
+**For a supervised demo**, inspect the evidence and the rules that apply to each scene. A quiet dashboard cannot establish that everyone is wearing PPE. After setup, run `(cd frontend && npm run build)` then `bash scripts/start.sh --demo` for a fresh [upload workspace](http://127.0.0.1:3100/monitor?mode=upload) using OpenCV CPU.
+
 ## For CodeBuild judges
 
 [Download the eight-slide PowerPoint](https://github.com/Antrikshcodes/open-innovation-ps/raw/main/docs/pitch/SiteGuard-AI.pptx) or read the [slide outline](docs/pitch/pitch-deck-outline.md). The deck includes a real detector run on credited synthetic images by Simuletic under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See the [visual guide and media terms](docs/pitch/presentation-design-guide.md) before reuse.
@@ -19,7 +27,7 @@ SiteGuard analyzes construction footage on a local workstation. Its **Risk timel
 | Present in three minutes | [Speaker script](docs/pitch/3-minute-pitch.md) and [submission descriptions](docs/pitch/submission-description.md) |
 | Run the product locally | [One-command stage checklist](docs/demo-readiness-checklist.md) and [2:40 live walkthrough](docs/pitch/live-demo-script.md) |
 | Inspect the engineering | [Feature matrix](docs/pitch/feature-matrix.md) and [architecture diagram](docs/pitch/architecture-explanation.md) |
-| Check release readiness | [Final QA report](docs/final-qa-report.md) and [verified browser run](https://github.com/Antrikshcodes/open-innovation-ps/actions/runs/50868656395) |
+| Check release readiness | [MVP acceptance](docs/mvp-acceptance-report.md) and [verified browser run](https://github.com/Antrikshcodes/open-innovation-ps/actions/runs/50872548733) |
 | Challenge a claim | [Evidence audit](docs/pitch/claims-and-evidence.md) and [57 judge questions](docs/pitch/judge-qa.md) |
 
 ## Why SiteGuard

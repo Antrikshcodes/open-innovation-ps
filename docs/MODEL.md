@@ -35,9 +35,11 @@ Other model classes are ignored. No general truck, forklift or crane detection i
 
 ## Decision policy
 
+See the [full decision method](ppe-detection-method.md) and [fixed-threshold evaluation](cv-evaluation.md).
+
 1. Load once per API process and serialize inference. Use a 0.35 raw floor and at most 100 boxes per predictor. The following thresholds are defaults.
-2. Keep people scoring at least 0.50. Match workers within one session by greedy one-to-one motion-predicted intersection over union of at least 0.35. Forget after six missed samples. This uses no face recognition or biometric identity.
-3. Attribute a PPE box only if its center belongs to exactly one plausible worker region. Relative to worker height, head centers must be between −6% and 32% and torso centers between 18% and 73%. Limit head box height to 43% and gear width to 110% of worker width. Ambiguous ownership, conflicts, missing boxes and low confidence yield **Uncertain detection**.
+2. Keep people scoring at least 0.50. Match workers within one session using a greedy one-to-one assignment and a motion-adjusted IoU score of at least 0.35. Forget after six missed samples. This uses no face recognition or biometric identity.
+3. Attribute a PPE box only if its center belongs to exactly one plausible worker region. Relative to worker height, head centers must be between −6% and 32% and torso centers between 18% and 73%. Limit head box height to 43% and gear width to 110% of worker width. Require 60% item coverage and withhold clipped or tiny negative cues. Ambiguous ownership, conflicts, missing boxes and low confidence yield **Uncertain detection**.
 4. Require positive evidence of at least 0.50 or an explicit negative detection of at least 0.65. For that track, three consecutive negative samples of the same item create a review alert. One helmet alert is High and one vest alert is Medium. These are triage defaults. The confidence is the triggering class score on sample three. Both backends compare raw scores before presentation rounding. For example, a raw 0.64999 falls below 0.65 even if the UI displays 65%. Nonfinite model outputs and scores above one are discarded.
 5. Suppress repeats until that item is positive for three consecutive samples or the track expires. Unknown samples break the streak but keep the alert suppressed. A worker is assessed compliant only after three consecutive positives for both items. Other samples without a sustained negative are uncertain.
 
