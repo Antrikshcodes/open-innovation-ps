@@ -90,6 +90,7 @@ class Track:
                 sign = 1 if positive else -1
                 result.update(
                     label=gear.title() + (" detected" if positive else " not detected"),
+                    class_name=best.label,
                     confidence=best.score,
                     bbox=best.box,
                 )

@@ -22,6 +22,15 @@ def test_duplicate_and_substitution_are_not_true_positives(tmp_path):
     assert report["classes"]["person"]["recall"] is None
 
 
+def test_retention_requires_a_worker_and_preserves_class():
+    from evaluate import attributed
+
+    person = Detection("person", 0.9, (10, 10, 100, 180))
+    helmet = Detection("no_helmet", 0.82, (45, 15, 70, 43))
+    assert list(attributed([helmet], 200, 200)) == []
+    assert list(attributed([person, helmet], 200, 200)) == [person, helmet]
+
+
 def test_manifest_and_digest_guard(tmp_path):
     assert len(list(media.fixtures())) == 180
     path = tmp_path / "test"

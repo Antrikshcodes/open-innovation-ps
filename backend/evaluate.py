@@ -11,10 +11,10 @@ from time import perf_counter
 
 import cv2
 
-from app.config import NEGATIVE_CONF, PERSON_CONF, PPE_CONF, REVISION
-from app.detection.model import Detector
+from app.config import FPS, NEGATIVE_CONF, PERSON_CONF, PPE_CONF, REVISION
+from app.detection.model import Detection, Detector
 from app.detection.pipeline import Pipeline, preview
-from app.config import FPS
+from app.detection.tracking import Tracker
 from app.services.media import sample_video
 from app.storage.repository import Repository
 from evaluation.media import fixtures, verify
@@ -24,9 +24,19 @@ THRESHOLDS = dict(person=PERSON_CONF, helmet=PPE_CONF, vest=PPE_CONF,
                   no_helmet=NEGATIVE_CONF, no_vest=NEGATIVE_CONF)
 
 
+def attributed(hits, width, height):
+    # RF100 has independent stills. Never accumulate a streak across test images.
+    for row in Tracker().update(hits, (width, height)):
+        yield Detection("person", row["confidence"], row["bbox"])
+        for gear in ("helmet", "vest"):
+            item = row[gear]
+            if item["confidence"] is not None:
+                yield Detection(item["class_name"], item["confidence"], item["bbox"])
+
+
 def images(detector):
     entries = iter(fixtures())
-    score = Score()
+    score, retained = Score(), Score()
     elapsed = []
     for jpg, txt in zip(entries, entries):
         frame = cv2.imread(str(verify(jpg)))
@@ -38,7 +48,8 @@ def images(detector):
         hits = detector.predict(frame)
         elapsed.append((perf_counter() - start) * 1000)
         score.add(truth, [d for d in hits if d.score >= THRESHOLDS.get(d.label, 2)])
-    return dict(images=len(elapsed), mean_ms=statistics.mean(elapsed),
+        retained.add(truth, attributed(hits, frame.shape[1], frame.shape[0]))
+    return dict(retained=retained.report()['classes'], images=len(elapsed), mean_ms=statistics.mean(elapsed),
                 median_ms=statistics.median(elapsed), **score.report())
 
 
