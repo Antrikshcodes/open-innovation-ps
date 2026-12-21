@@ -25,6 +25,7 @@ import {
   type Result,
   type Job,
 } from "@/lib/api";
+import { Assessment } from "./assessment";
 import { useSystem } from "./shell";
 import { Heading, ErrorBox, Badge } from "./common";
 import { Button } from "./ui/button";
@@ -638,8 +639,8 @@ export default function Monitor({ visible }: { visible: boolean }) {
               ) : (
                 <>
                   <small>
-                    Select a worker to focus. Scores describe detections. A
-                    question mark means uncertain.
+                    Select a worker to focus. Each item needs three consecutive
+                    samples. Scores describe individual detections.
                   </small>
                   {result.workers.map((w) => (
                     <div className="worker" key={w.track}>
@@ -654,16 +655,11 @@ export default function Monitor({ visible }: { visible: boolean }) {
                       >
                         <ScanLine size={15} /> W{w.track} · {pct(w.confidence)}
                       </button>
-                      {[w.helmet, w.vest].map((m, i) => (
-                        <span key={i}>
-                          {m.confidence === null
-                            ? (i === 0 ? "Helmet" : "Vest") + " uncertain"
-                            : m.label + " · " + pct(m.confidence)}
-                        </span>
-                      ))}
-                      <span title="Equipment assessment across consecutive samples">
-                        <Badge value={w.state} /> PPE
-                      </span>
+                      <Assessment
+                        state={w.state}
+                        helmet={w.helmet}
+                        vest={w.vest}
+                      />
                       {w.zones.map((id) => (
                         <Badge
                           key={id}

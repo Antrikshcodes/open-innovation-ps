@@ -89,8 +89,16 @@ export type Stats = {
   events: { message: string; timestamp: string }[];
   trend: { day: string; incidents: number; compliance: number | null }[];
 };
-export type Match = { label: string; confidence: number | null };
+export type Match = {
+  label: string;
+  confidence: number | null;
+  samples?: number;
+  reason?: string | null;
+  source_bbox?: number[] | null;
+};
 export type Result = {
+  source_width?: number;
+  source_height?: number;
   width: number;
   height: number;
   session_id: string;
@@ -101,6 +109,7 @@ export type Result = {
     zones: string[];
     near: number[];
     track: number;
+    source_bbox?: number[];
     bbox: number[];
     state: string;
     helmet: Match;
