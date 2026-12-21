@@ -71,6 +71,22 @@ def test_missing_and_partial_config(monkeypatch):
         Settings.load()
 
 
+@pytest.mark.parametrize("mode", ["", "prefer", "disable", "require", "verify-full"])
+def test_remote_database_requires_explicit_tls(mode, monkeypatch):
+    monkeypatch.setenv("SITEGUARD_STORAGE", "supabase")
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_example")
+    monkeypatch.setenv("SITEGUARD_OPERATOR_ID", "00000000-0000-4000-8000-000000000000")
+    dsn = "postgresql://operator:example@db.example/project"
+    monkeypatch.setenv("SUPABASE_DB_URL", dsn + ("?sslmode=" + mode if mode else ""))
+    if mode in ("require", "verify-full"):
+        assert Settings.load().dsn.endswith(mode)
+    else:
+        with pytest.raises(RuntimeError, match="TLS") as err:
+            Settings.load()
+        assert "example" not in str(err.value)
+
+
 def test_public_mode_and_query_adapter(tmp_path):
     from app.main import create_app
     from app.storage.postgres import Adapter, Row

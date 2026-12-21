@@ -58,7 +58,22 @@ class Settings:
             raise RuntimeError(
                 "Incomplete Supabase configuration. Check .env.example or set SITEGUARD_STORAGE=local."
             )
-        return cls(url.rstrip("/"), key, dsn, str(UUID(owner)))
+        from psycopg import ProgrammingError
+        from psycopg.conninfo import conninfo_to_dict
+
+        parsed = urlparse(url)
+        if not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise RuntimeError("Use the HTTPS project URL without credentials or query parameters.")
+        try:
+            options = conninfo_to_dict(dsn)
+            operator = str(UUID(owner))
+        except (ProgrammingError, ValueError):
+            raise RuntimeError("Invalid database URL or operator ID.") from None
+        if not options.get("host") or options["host"].startswith("/") or options.get("sslmode") not in (
+            "require", "verify-ca", "verify-full"
+        ):
+            raise RuntimeError("Supabase requires a database host and explicit TLS. Set sslmode=verify-full with the project CA or sslmode=require.")
+        return cls(url.rstrip("/"), key, dsn, operator)
 
 
 class Supabase:
