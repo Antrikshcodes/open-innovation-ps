@@ -260,6 +260,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
       if (!signal.aborted) finish("Failed", message(e));
     }
   }
+  if (!visible && !busy) return null;
   const uploadMode = mode === "upload";
   const switchMode = () => {
     setResult(null);
@@ -272,7 +273,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
     <>
       {!visible && busy && (
         <div role="status" className="session-bar">
-          <Link href="/monitor">
+          <Link href={uploadMode ? "/monitor?mode=upload" : "/monitor"}>
             <Video size={16} />
             {running === "camera" ? "Camera in use" : "Analyzing video"} ·{" "}
             {result?.count ?? 0} incidents
