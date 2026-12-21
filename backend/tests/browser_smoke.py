@@ -198,8 +198,19 @@ def check():
         expect(page.locator(".live-notice")).to_have_count(0)
         expect(page.get_by_label("Timeline session")).to_be_visible()
         assert page.evaluate(fit), "Mobile timeline overflows"
+        # A multi-worker moment must lead to distinct reviews on the same frame.
+        moment = page.locator(".time-marks button").filter(has_text="×").first
+        expect(moment).to_be_visible()
+        moment.click()
+        expect(moment).to_have_attribute("aria-pressed", "true")
+        before = focus.inner_text()
         page.get_by_role("button", name="Next alert").click()
+        expect(focus).not_to_have_text(before)
+        expect(moment).to_have_attribute("aria-pressed", "true")
         page.get_by_role("button", name="Review alert").click()
+        dialog.get_by_label("Review notes").fill(
+            "Checked the training boundary on the synthetic reel."
+        )
         dialog.get_by_role("button", name="Mark reviewed").click()
         expect(page.get_by_text("Review saved · Reviewed")).to_be_visible()
         page.get_by_role("button", name="Open", exact=True).click()
