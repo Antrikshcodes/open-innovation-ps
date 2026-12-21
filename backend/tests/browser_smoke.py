@@ -41,9 +41,16 @@ def check():
         dashboard = "**/api/dashboard/stats*"
         page.route(dashboard, lambda route: route.abort())
         page.goto(BASE)
+        # Opening the event socket triggers another refresh. Keep failures active
+        # through that refresh so it cannot remove Retry during Playwright's click.
+        expect(page.get_by_title("Live events · Connected")).to_be_visible()
         expect(page.get_by_text("Waiting for the API")).to_be_visible()
+        retry = page.get_by_role("button", name="Retry")
+        with page.expect_request(dashboard):
+            retry.click()
         page.unroute(dashboard)
-        page.get_by_role("button", name="Retry").click()
+        # The retry request above also fails. The next click must recover.
+        retry.click()
         expect(page.get_by_text("No incidents recorded")).to_be_visible()
         screenshots = Path(folder) / "screens"
         if os.getenv("SITEGUARD_SCREENSHOTS"):
@@ -91,7 +98,7 @@ def check():
               };
             }""", code)
             start.click()
-            expect(page.get_by_role("alert")).to_contain_text(message)
+            expect(page.locator(".error[role=alert]")).to_contain_text(message)
             expect(page.get_by_role("link", name="Use synthetic reel")).to_be_visible()
             assert httpx.get(API + "/api/sessions").json()["active"] == []
         page.evaluate("delete navigator.mediaDevices.getUserMedia")
@@ -105,7 +112,7 @@ def check():
             "name": "mismatch.mp4", "mimeType": "video/mp4", "buffer": b"not a container"
         })
         page.get_by_role("button", name="Analyze video").click()
-        expect(page.get_by_role("alert")).to_contain_text("Video header")
+        expect(page.locator(".error[role=alert]")).to_contain_text("Video header")
         path = Path(folder) / "sample.avi"
         writer = cv2.VideoWriter(
             str(path), cv2.VideoWriter_fourcc(*"MJPG"), 10, (320, 240)
