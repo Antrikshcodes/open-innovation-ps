@@ -33,7 +33,7 @@ def test_zone_api(tmp_path):
     from app.main import create_app
 
     api = TestClient(create_app(tmp_path))
-    zone = dict(camera_id="upload", name="Pit", points=square)
+    zone = {"camera_id": "upload", "name": "Pit", "points": square}
     path = "/api/zones"
     assert (
         api.post(path, json=zone | {"points": [[0, 0], [0, 2], [1, 0]]}).status_code

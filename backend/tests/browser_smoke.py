@@ -86,6 +86,37 @@ def check():
         expect(page.get_by_text("Incident trends")).to_be_visible()
         page.goto(BASE + "/settings")
         expect(page.get_by_text("Online", exact=True)).to_be_visible()
+        page.goto(BASE + "/zones")
+        page.get_by_label("Zone name").fill("QA perimeter")
+        drawing = page.locator(".drawing")
+        expect(drawing).to_be_visible()
+        for x, y in [(0.1, 0.1), (0.85, 0.1), (0.8, 0.8), (0.1, 0.8)]:
+            box = drawing.bounding_box()
+            drawing.click(position={"x": x * box["width"], "y": y * box["height"]})
+        page.get_by_role("button", name="Save zone").click()
+        expect(page.get_by_text("QA perimeter", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Disable", exact=True).click()
+        expect(page.get_by_text("Disabled", exact=True)).to_be_visible()
+        page.reload()
+        page.get_by_role("button", name="Edit", exact=True).click()
+        page.get_by_label("Zone name").fill("QA gate")
+        page.get_by_role("button", name="Update zone").click()
+        expect(page.get_by_text("QA gate", exact=True)).to_be_visible()
+        page.goto(BASE + "/reports")
+        for fmt in ("CSV", "PDF"):
+            with page.expect_download() as saved:
+                page.get_by_role("button", name="Export " + fmt).click()
+            assert saved.value.suggested_filename.endswith("." + fmt.lower())
+            assert saved.value.path().stat().st_size > 100
+        page.goto(BASE + "/assistant")
+        page.get_by_role("button", name="Summarize today’s incidents").click()
+        expect(page.locator(".reply")).to_contain_text("QA input")
+        page.locator(".reply a").filter(has_text="QA input").first.click()
+        dialog = page.get_by_role("dialog")
+        dialog.get_by_label("Review notes").fill("Checked the camera")
+        dialog.get_by_label("Resolution").fill("Confirmed with supervisor")
+        dialog.get_by_role("button", name="Resolve", exact=True).click()
+        expect(page.locator(".badge.resolved").first).to_be_visible()
         browser.close()
         assert not errors, errors
 

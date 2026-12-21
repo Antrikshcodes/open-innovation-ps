@@ -5,7 +5,7 @@ from app.detection.tracking import Tracker
 
 def test_proximity_and_tracking():
     risk = Risk(0.03)
-    worker = dict(track=3, bbox=(5, 5, 50, 80), confidence=0.9)
+    worker = {"track": 3, "bbox": (5, 5, 50, 80), "confidence": 0.9}
 
     def sample(x):
         machines = risk.machines([Detection("Truck", 0.87, (x, 5, x + 20, 70))])
@@ -27,13 +27,13 @@ def test_proximity_and_tracking():
 def test_zone_entries_and_loss():
     tracker = Tracker()
     risk = Risk()
-    z = dict(
-        id="z",
-        name="Edge",
-        reference="feet",
-        severity="Medium",
-        points=[(0, 0), (0.5, 0), (0.5, 0.8), (0, 0.8)],
-    )
+    z = {
+        "id": "z",
+        "name": "Edge",
+        "reference": "feet",
+        "severity": "Medium",
+        "points": [(0, 0), (0.5, 0), (0.5, 0.8), (0, 0.8)],
+    }
 
     def move(bottom):
         workers = tracker.update(
