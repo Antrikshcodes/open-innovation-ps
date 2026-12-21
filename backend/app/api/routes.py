@@ -1,0 +1,202 @@
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+import asyncio
+import sqlite3
+import logging
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    HTTPException,
+    Query,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
+from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
+
+from app.config import ORIGINS, LIMIT, FPS
+from app.detection.pipeline import Pipeline
+from app.schemas import Camera, Incident, Kind, Review, Severity, Status
+from app.services.media import SUFFIXES, decode_frame
+
+
+def require(value):
+    if value is None:
+        raise HTTPException(404, "Record not found.")
+    return value
+
+
+def router(repo, sessions):
+    api = APIRouter()
+    model = sessions.model
+
+    @api.get("/health")
+    def health():
+        return dict(
+            status="online",
+            model=model.status(),
+            upload_mb=LIMIT // 1048576,
+            sample_fps=FPS,
+        )
+
+    @api.post("/api/model/load")
+    def load():
+        try:
+            model.load()
+        except ValueError as exc:
+            raise HTTPException(503, str(exc)) from exc
+        return health()
+
+    @api.get("/api/dashboard/stats")
+    def stats(days: int = Query(7, ge=1, le=90)):
+        live = sessions.snapshot()
+        return dict(
+            **repo.stats(days),
+            workers=sum(s["workers"] for s in live),
+            sessions=len(live),
+            cameras=cameras(),
+        )
+
+    @api.get("/api/incidents")
+    def incidents(
+        q: str = Query("", max_length=120),
+        type: Kind | None = None,
+        status: Status | None = None,
+        severity: Severity | None = None,
+        limit: int = Query(50, ge=1, le=100),
+        offset: int = Query(0, ge=0),
+    ):
+        return repo.search(q, type, status, severity, limit, offset)
+
+    @api.post("/api/incidents", status_code=201)
+    def add(body: Incident):
+        return repo.add(body)
+
+    @api.get("/api/incidents/{key}")
+    def incident(key: str):
+        return require(repo.get(key))
+
+    @api.patch("/api/incidents/{key}")
+    def review(key: str, body: Review):
+        return require(repo.review(key, body.status))
+
+    @api.get("/api/incidents/{key}/evidence")
+    def evidence(key: str):
+        path = require(repo.evidence(key))
+        if not path.is_file():
+            raise HTTPException(404, "Evidence unavailable.")
+        return FileResponse(
+            path, media_type="image/jpeg", headers={"Cache-Control": "no-store"}
+        )
+
+    @api.get("/api/cameras")
+    def cameras():
+        active = {s["camera"] for s in sessions.snapshot()}
+        return [
+            dict(**c, status="Live" if c["id"] in active else "Idle")
+            for c in repo.cameras()
+        ]
+
+    @api.post("/api/cameras", status_code=201)
+    def add_camera(body: Camera):
+        try:
+            return dict(**repo.register(body), status="Idle")
+        except sqlite3.IntegrityError as exc:
+            raise HTTPException(
+                409, "Device or camera name already registered."
+            ) from exc
+
+    @api.delete("/api/cameras/{key}", status_code=204)
+    def remove(key: str):
+        if any(s["camera"] == key for s in sessions.snapshot()):
+            raise HTTPException(409, "Stop monitoring before removing this camera.")
+        if not repo.remove(key):
+            raise HTTPException(404, "Camera not found.")
+
+    @api.post("/api/video/analyze", status_code=202)
+    async def upload(file: UploadFile, tasks: BackgroundTasks):
+        source = Path(file.filename or "").name.strip()
+        suffix = Path(source).suffix.lower()
+        if (
+            suffix not in SUFFIXES
+            or len(source) > 120
+            or not (file.content_type or "").startswith("video/")
+        ):
+            raise HTTPException(
+                415, "Choose an MP4, MOV, WebM, MKV or AVI video with a short filename."
+            )
+        if not file.size or file.size > LIMIT:
+            raise HTTPException(413, "Empty video or file exceeds upload limit.")
+        if model.status()["state"] == "missing":
+            raise HTTPException(503, "Install the PPE model first. See Settings.")
+        with NamedTemporaryFile(
+            dir=repo.root, prefix="upload-", suffix=suffix, delete=False
+        ) as temp:
+            path = Path(temp.name)
+            try:
+                while chunk := await file.read(1024 * 1024):
+                    temp.write(chunk)
+                key = sessions.reserve(source)
+            except Exception as exc:
+                path.unlink(missing_ok=True)
+                if isinstance(exc, ValueError):
+                    raise HTTPException(409, str(exc)) from exc
+                raise
+        tasks.add_task(sessions.video, key, path)
+        return {"id": key}
+
+    @api.get("/api/video/{key}")
+    async def job(key: str):
+        return dict(require(sessions.jobs.get(key)))
+
+    @api.delete("/api/video/{key}")
+    async def cancel(key: str):
+        job = require(sessions.jobs.get(key))
+        job["cancel"] = True
+        return {"id": key}
+
+    @api.websocket("/ws/monitor")
+    async def monitor(ws: WebSocket, camera: str | None = None):
+        if ws.headers.get("origin") and ws.headers["origin"] not in ORIGINS:
+            await ws.close(code=1008)
+            return
+        await ws.accept()
+        key = None
+        try:
+            await run_in_threadpool(model.load)
+            source = "Browser webcam"
+            if camera:
+                saved = next((c for c in repo.cameras() if c["id"] == camera), None)
+                if not saved:
+                    raise ValueError("Camera no longer registered.")
+                source = saved["name"]
+            key = sessions.start(source, camera)
+            pipeline = Pipeline(model, repo, source)
+            await ws.send_json(dict(ready=True, session=key))
+            while True:
+                raw = await asyncio.wait_for(ws.receive_bytes(), timeout=30)
+                frame = await run_in_threadpool(decode_frame, raw)
+                result = await run_in_threadpool(pipeline.process, frame)
+                sessions.active[key]["workers"] = len(result["workers"])
+                await ws.send_json(result)
+        except WebSocketDisconnect:
+            return
+        except Exception as exc:
+            if isinstance(exc, ValueError):
+                message = str(exc)
+            elif isinstance(exc, TimeoutError):
+                message = "No frame received for 30 seconds."
+            else:
+                logging.exception("Monitor failure")
+                message = "Monitoring interrupted. Check the server logs."
+            try:
+                await ws.send_json(dict(error=message))
+                await ws.close(code=1011)
+            except (WebSocketDisconnect, RuntimeError):
+                pass
+        finally:
+            if key:
+                sessions.stop(key)
+
+    return api
