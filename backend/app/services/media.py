@@ -125,6 +125,9 @@ class Sessions:
         job = self.jobs[key]
         session = None
         try:
+            if job["cancel"]:
+                job["state"] = "cancelled"
+                return
             self.model.load()
             session = self.start(job["source"])
             job["state"] = "running"
@@ -136,7 +139,10 @@ class Sessions:
                 latest = pipeline.process(frame, offset)
                 self.active[session]["workers"] = len(latest["workers"])
                 job.update(latest=latest, progress=progress, samples=job["samples"] + 1)
-            job.update(state="complete", progress=100)
+            if job["cancel"]:
+                job["state"] = "cancelled"
+            else:
+                job.update(state="complete", progress=100)
         except Exception as exc:
             LOGGER.exception("Video analysis failed")
             job.update(

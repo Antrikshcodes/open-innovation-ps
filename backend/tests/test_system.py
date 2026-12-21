@@ -150,7 +150,8 @@ def test_continuous_episode_and_recovery():
     assert sum(len(feed(missing, vest)["alerts"]) for _ in range(6)) == 1
 
 
-def test_upload(client, tmp_path):
+def test_upload(client, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.services.media.FPS", 2)
     path = tmp_path / "clip.avi"
     writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), 10, (320, 240))
     assert writer.isOpened()
@@ -234,3 +235,36 @@ def test_header_mismatch(client, name, content):
         "/api/video/analyze", files={"file": (name, content, "video/mp4")}
     )
     assert response.status_code == 415
+
+
+def test_job_limits_and_cancellation(tmp_path):
+    from app.services.media import Sessions
+    from app.storage.repository import Repository
+
+    sessions = Sessions(Repository(tmp_path), FixtureModel())
+    job = sessions.reserve("one")
+    with pytest.raises(ValueError, match="Another video"):
+        sessions.reserve("two")
+    path = tmp_path / "upload-cancel.avi"
+    path.touch()
+    sessions.jobs[job]["cancel"] = True
+    sessions.video(job, path)
+    assert not path.exists()
+    assert sessions.jobs[job]["state"] == "cancelled"
+    assert not sessions.snapshot()
+    for i in range(10):
+        key = sessions.reserve(str(i))
+        sessions.jobs[key]["state"] = "complete"
+    assert len(sessions.jobs) == 8 and job not in sessions.jobs
+
+
+def test_known_samples_exclude_uncertainty(tmp_path):
+    from app.storage.repository import Repository
+
+    repo = Repository(tmp_path)
+    repo.observe(3, 1, 11)
+    repo.observe(1, 0, 2)
+    stats = repo.stats(7)
+    assert stats["compliance"] == 80 and stats["uncertain"] == 13
+    assert stats["trend"][-2]["compliance"] is None
+    assert stats["trend"][-1]["compliance"] == 80
