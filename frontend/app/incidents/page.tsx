@@ -6,7 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Heading, Empty, Badge, ErrorBox } from "@/components/common";
 import { useSystem } from "@/components/shell";
 import IncidentDetail from "@/components/incident-detail";
-import { type List, dateTime, pct, useData } from "@/lib/api";
+import {
+  type Camera,
+  type Zone,
+  type List,
+  dateTime,
+  pct,
+  useData,
+} from "@/lib/api";
 
 function Register() {
   const router = useRouter(),
@@ -26,15 +33,26 @@ function Register() {
   );
   function change(key: string, value: string) {
     const url = new URLSearchParams(params);
+    if (key === "session_id") url.delete("worker_id");
     if (key !== "id") url.delete("offset");
     if (value) url.set(key, value);
     else url.delete(key);
     router.replace("/incidents?" + url, { scroll: false });
   }
+  const { data: zones } = useData<Zone[]>("/api/zones");
+  const { data: cameras } = useData<Camera[]>("/api/cameras");
+  const { data: sessions } = useData<{
+    history: { id: string; source: string; started: string }[];
+  }>("/api/sessions", interval);
   const filters = {
-    type: ["Helmet not detected", "Vest not detected"],
+    type: [
+      "Helmet not detected",
+      "Vest not detected",
+      "Restricted zone entry",
+      "Potential proximity risk",
+    ],
     severity: ["High", "Medium"],
-    status: ["Open", "Reviewed", "Dismissed"],
+    status: ["Open", "Reviewed", "Dismissed", "Acknowledged", "Resolved"],
   };
   return (
     <>
@@ -77,6 +95,49 @@ function Register() {
               ))}
             </select>
           ))}
+          <select
+            aria-label="Zone filter"
+            value={params.get("zone_id") || ""}
+            onChange={(e) => change("zone_id", e.target.value)}
+          >
+            <option value="">All zones</option>
+            {zones?.map((z) => (
+              <option key={z.id} value={z.id}>
+                {z.name} · {z.camera_id.slice(0, 8)}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Camera filter"
+            value={params.get("camera_id") || ""}
+            onChange={(e) => change("camera_id", e.target.value)}
+          >
+            <option value="">All cameras</option>
+            <option value="default">Default webcam</option>
+            <option value="upload">Uploaded videos</option>
+            {cameras?.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Session group"
+            value={params.get("session_id") || ""}
+            onChange={(e) => change("session_id", e.target.value)}
+          >
+            <option value="">All sessions</option>
+            {sessions?.history.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.source} · {dateTime(s.started)} · {s.id.slice(0, 6)}
+              </option>
+            ))}
+          </select>
+          {params.get("worker_id") && (
+            <Button variant="outline" onClick={() => change("worker_id", "")}>
+              Worker #{params.get("worker_id")} ×
+            </Button>
+          )}
           <Button
             variant="ghost"
             onClick={() => {
@@ -119,10 +180,17 @@ function Register() {
                           }}
                         >
                           {i.type}
-                          <small>#{i.id.slice(0, 8)}</small>
+                          <small>
+                            #{i.id.slice(0, 8)}{" "}
+                            {i.worker_id ? " · W" + i.worker_id : ""}{" "}
+                            {i.zone_name || i.machine || ""}
+                          </small>
                         </button>
                       </td>
-                      <td>{i.source}</td>
+                      <td>
+                        {i.source}
+                        <small>{i.session_id?.slice(0, 8)}</small>
+                      </td>
                       <td>{dateTime(i.timestamp)}</td>
                       <td>{pct(i.confidence)}</td>
                       <td>

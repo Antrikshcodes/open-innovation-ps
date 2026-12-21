@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
 import { API, save, message, useData, type Incident } from "@/lib/api";
@@ -23,11 +24,17 @@ export default function IncidentDetail({
   const [busy, set] = useState(false),
     [failure, fail] = useState(""),
     [broken, hide] = useState(false);
+  const [notes, write] = useState<string | null>(null),
+    [resolution, resolve] = useState("");
   async function review(status: string) {
     set(true);
     fail("");
     try {
-      await save("/api/incidents/" + id, { status }, "PATCH");
+      await save(
+        "/api/incidents/" + encodeURIComponent(id),
+        { status, notes: notes ?? item?.notes ?? "", resolution },
+        "PATCH",
+      );
       changed();
       close();
     } catch (e) {
@@ -88,26 +95,96 @@ export default function IncidentDetail({
               </div>
             )}
           </div>
+          {item.zone_name && <strong>Zone · {item.zone_name}</strong>}
+          {item.session_id && (
+            <Link
+              className="more"
+              onClick={close}
+              href={
+                "/incidents?session_id=" +
+                item.session_id +
+                (item.worker_id ? "&worker_id=" + item.worker_id : "")
+              }
+            >
+              Session {item.session_id.slice(0, 8)} · Worker #{item.worker_id} ·
+              View related →
+            </Link>
+          )}
+          {item.machine && (
+            <p>
+              {item.machine} · M{item.machine_id}
+            </p>
+          )}
+          {item.camera_id && <small>Camera · {item.camera_id}</small>}
           <small>Incident ID · {item.id}</small>
           <p>{item.description}</p>
+          <label>
+            Review notes
+            <textarea
+              rows={3}
+              value={notes ?? item.notes ?? ""}
+              maxLength={2000}
+              placeholder="Record what you saw and any follow-up."
+              onChange={(e) => write(e.target.value)}
+            />
+          </label>
+          {item.status !== "Resolved" ? (
+            <label>
+              Resolution
+              <input
+                value={resolution}
+                maxLength={1000}
+                placeholder="Required to resolve"
+                onChange={(e) => resolve(e.target.value)}
+              />
+            </label>
+          ) : (
+            <p>Resolved · {item.resolution}</p>
+          )}
+          {!!item.reviews?.length && (
+            <details>
+              <summary>Review history ({item.reviews.length})</summary>
+              {item.reviews.map((r) => (
+                <div key={r.id} className="py-2">
+                  <strong>{r.status}</strong>
+                  <small>{new Date(r.timestamp).toLocaleString()}</small>
+                  <p>{r.notes}</p>
+                  <p>{r.resolution}</p>
+                </div>
+              ))}
+            </details>
+          )}
           <ErrorBox error={failure} />
           <div className="actions">
-            {["Dismissed", "Open", "Reviewed"]
+            {["Dismissed", "Open", "Acknowledged", "Reviewed", "Resolved"]
               .filter((s) => s !== item.status)
               .map((s) => (
                 <Button
-                  disabled={busy}
+                  disabled={busy || (s === "Resolved" && !resolution.trim())}
                   key={s}
                   variant={s === "Reviewed" ? "default" : "outline"}
                   onClick={() => review(s)}
                 >
-                  {s === "Reviewed"
-                    ? "Mark reviewed"
-                    : s === "Dismissed"
-                      ? "Dismiss"
-                      : "Reopen"}
+                  {s === "Resolved"
+                    ? "Resolve"
+                    : s === "Acknowledged"
+                      ? "Acknowledge"
+                      : s === "Reviewed"
+                        ? "Mark reviewed"
+                        : s === "Dismissed"
+                          ? "Dismiss"
+                          : "Reopen"}
                 </Button>
               ))}
+            {notes !== null && item.status !== "Resolved" && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => review(item.status)}
+              >
+                Save notes
+              </Button>
+            )}
           </div>
         </>
       )}

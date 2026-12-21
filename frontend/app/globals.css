@@ -1374,3 +1374,22 @@ input[type="range"] {
     min-width: 90px;
   }
 }
+textarea {
+  border: 1px solid #dadddf;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font: inherit;
+  resize: vertical;
+}
+.filters select {
+  max-width: min(220px, 100%);
+  text-overflow: ellipsis;
+}
+.badge.acknowledged {
+  background: #edf3ff;
+  color: #3258a8;
+}
+.badge.resolved {
+  background: #e6f7ee;
+  color: #156343;
+}
