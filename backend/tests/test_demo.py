@@ -64,8 +64,8 @@ def test_scene_cut_keeps_unique_track_ids(tmp_path):
     class Fixed(Model):
         def predict(self, frame):
             return [
-                Detection("person", 0.9, (0, 0, 60, 90)),
-                Detection("no_helmet", 0.8, (20, 0, 40, 20)),
+                Detection("person", 0.9, (5, 5, 65, 90)),
+                Detection("no_helmet", 0.8, (20, 7, 40, 22)),
             ]
 
     pipeline = Pipeline(Fixed(), Repository(tmp_path), "reel")
@@ -74,10 +74,13 @@ def test_scene_cut_keeps_unique_track_ids(tmp_path):
         return pipeline.process(np.zeros((100, 100, 3), np.uint8))
 
     assert process()["workers"][0]["track"] == 1
-    process()
+    assert process()["workers"][0]["helmet"]["samples"] == 2
     pipeline.cut()
     after = process()
     assert not after["incidents"] and after["workers"][0]["track"] == 2
+    assert after["workers"][0]["helmet"]["samples"] == 1
+    process()
+    assert process()["incidents"][0]["worker_id"] == 2
 
 
 def test_reset_retires_all_subscribers_and_keeps_detector(tmp_path):

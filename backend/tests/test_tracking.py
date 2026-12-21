@@ -31,6 +31,27 @@ def test_track_collision_does_not_transfer_pending_violation():
     assert not row["alerts"] and row["state"] == "uncertain"
 
 
+def test_cropped_head_cannot_trigger_on_unclipped_cue():
+    track = Tracker()
+    cropped = Detection("person", 0.96, (10, 0, 110, 200))
+    cue = Detection("no_helmet", 0.91, (25, 5, 50, 35))
+    for _ in range(9):
+        row = track.update([cropped, cue], (180, 240))[0]
+        assert row["helmet"]["reason"] == "Cropped view"
+        assert row["state"] == "uncertain" and not row["alerts"]
+
+
+def test_one_incomplete_sample_interrupts_compliance():
+    track = Tracker()
+    helmet = Detection("helmet", 0.91, (25, 15, 50, 35))
+    vest = Detection("vest", 0.84, (10, 55, 95, 145))
+    for _ in range(3):
+        row = track.update([person(0), helmet, vest])[0]
+    assert row["state"] == "compliant"
+    assert track.update([person(0), vest])[0]["state"] == "uncertain"
+    assert track.update([person(0), helmet, vest])[0]["state"] == "uncertain"
+
+
 def test_trigger_keeps_only_uninterrupted_samples():
     tracker = Tracker()
     for score in (0.93, 0.95, 0.51, 0.79, 0.82, 0.73):
