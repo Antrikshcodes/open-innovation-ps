@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["backend/**", "supabase/**", "frontend/**", ".github/workflows/verify.yml"]
+    paths: ["backend/**", "supabase/**", "frontend/**", "scripts/**", ".github/workflows/verify.yml"]
 permissions:
   contents: read
 concurrency:
@@ -36,6 +36,7 @@ jobs:
         working-directory: backend
         run: |
           python download_model.py
+          python preflight.py
           python -m pytest -q
       - name: Check migrations and PostgreSQL tenant isolation
         working-directory: backend
