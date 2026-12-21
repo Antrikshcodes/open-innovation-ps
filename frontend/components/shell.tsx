@@ -14,6 +14,7 @@ import {
   TriangleAlert,
   Cctv,
   MapPinned,
+  MessagesSquare,
   FileChartColumn,
   ChartNoAxesCombined,
   Settings2,
@@ -40,6 +41,7 @@ const routes = [
   { href: "/zones", label: "Restricted zones", icon: MapPinned },
   { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined },
   { href: "/reports", label: "Reports", icon: FileChartColumn },
+  { href: "/assistant", label: "Safety assistant", icon: MessagesSquare },
   { href: "/settings", label: "Settings", icon: Settings2 },
 ];
 const Context = createContext<{

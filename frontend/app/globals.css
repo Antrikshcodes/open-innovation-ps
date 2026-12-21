@@ -1420,3 +1420,74 @@ textarea {
   background: #ff8a32;
   transition: width 0.3s;
 }
+.chat {
+  display: flex;
+  flex-direction: column;
+  max-height: 730px;
+  min-height: 465px;
+}
+.dialogue {
+  overflow: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+  background: #fbfbf9;
+}
+.question {
+  width: fit-content;
+  max-width: 88%;
+  margin: 0 0 16px auto;
+  background: #242c33;
+  color: white;
+  padding: 11px 15px;
+  border-radius: 14px 14px 3px 14px;
+  overflow-wrap: anywhere;
+}
+.reply {
+  padding: 15px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 3px 14px 14px 14px;
+  overflow-wrap: anywhere;
+}
+.reply p {
+  margin: 7px 0;
+}
+.reply .entry {
+  padding: 9px 0;
+}
+.composer {
+  padding: 18px;
+  border-top: 1px solid var(--line);
+}
+.composer small {
+  margin-top: 7px;
+}
+.suggestion {
+  text-align: left;
+  border-radius: 9px;
+  padding: 11px 13px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.suggestion:hover:not(:disabled) {
+  background: #fff5ed;
+  border-color: #f9b37c;
+}
+.assistant-layout > .controls {
+  gap: 11px;
+}
+@media (max-width: 780px) {
+  .assistant-layout .chat {
+    height: 480px;
+  }
+  .dialogue {
+    padding: 12px;
+  }
+}
