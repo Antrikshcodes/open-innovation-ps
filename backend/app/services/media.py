@@ -199,7 +199,7 @@ class Sessions:
                 None,
             )
 
-    def video(self, key, path: Path):
+    def video(self, key, path: Path, *, synthetic=False):
         job = self.jobs[key]
         session = None
         try:
@@ -217,10 +217,14 @@ class Sessions:
                 job["camera"],
                 job["threshold"],
             )
+            scene = 0
             for frame, offset, progress in sample_video(path):
                 if job["cancel"]:
                     job["state"] = "cancelled"
                     return
+                if synthetic and int(offset // 3) != scene:
+                    scene = int(offset // 3)
+                    pipeline.cut()
                 latest = pipeline.process(frame, offset)
                 self.update(session, latest)
                 summary = job["summary"].copy()
@@ -250,6 +254,7 @@ class Sessions:
                 else "Unable to process video. Check server logs.",
             )
         finally:
-            path.unlink(missing_ok=True)
+            if not synthetic:
+                path.unlink(missing_ok=True)
             if session:
                 self.stop(session)

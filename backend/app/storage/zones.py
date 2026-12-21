@@ -3,7 +3,11 @@ from uuid import uuid4
 
 
 class Zones:
+    rehearsal = False
+
     def valid_camera(self, key):
+        if key == "training":
+            return self.rehearsal
         return key in ("default", "upload") or any(
             c["id"] == key for c in self.cameras()
         )

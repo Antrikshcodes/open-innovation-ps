@@ -1,10 +1,13 @@
 """Single-worker demo selector. A reset switches apps without deleting anything."""
 
+from hashlib import file_digest
+from pathlib import Path
 from tempfile import mkdtemp
 
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 
 from app.config import ROOT
+from app.schemas import Zone
 
 
 class Rehearsal:
@@ -17,7 +20,6 @@ class Rehearsal:
         self.current = self.fresh()
 
     def fresh(self):
-        from pathlib import Path
 
         return self.factory(
             Path(mkdtemp(prefix="session.", dir=self.base)), self.model, demo=self
@@ -41,7 +43,49 @@ class Rehearsal:
         finally:
             self.writers -= int(mutating)
 
+    sample = ROOT / "backend/data/samples/synthetic-ppe-test.avi"
+
+    def available(self):
+        return self.sample.is_file() and self.sample.with_suffix(".sha256").is_file()
+
     def attach(self, app, repo, sessions):
+        repo.rehearsal = True
+
+        @app.post("/api/demo/analyze", status_code=202)
+        def analyze(tasks: BackgroundTasks):
+            if not self.available():
+                raise HTTPException(
+                    409, "Run bash scripts/rehearse.sh --synthetic first."
+                )
+            with self.sample.open("rb") as f:
+                if (
+                    file_digest(f, "sha256").hexdigest()
+                    != self.sample.with_suffix(".sha256").read_text().strip()
+                ):
+                    raise HTTPException(
+                        409, "The sample changed. Rebuild the synthetic reel."
+                    )
+            if sessions.model.status()["state"] == "missing":
+                raise HTTPException(503, "Install the PPE detector before rehearsing.")
+            try:
+                key = sessions.reserve(self.sample.name, "training")
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from exc
+            try:
+                if not repo.zones("training"):
+                    repo.save_zone(
+                        Zone(
+                            camera_id="training",
+                            name="Training area",
+                            points=[(0.2, 0.3), (0.85, 0.3), (0.85, 0.95), (0.2, 0.95)],
+                        )
+                    )
+            except Exception:
+                sessions.jobs.pop(key, None)
+                raise
+            tasks.add_task(sessions.video, key, self.sample, synthetic=True)
+            return {"id": key}
+
         @app.post("/api/demo/reset")
         async def reset():
             if (

@@ -41,6 +41,7 @@ def router(repo, sessions, *, demo=None):
         return {
             "status": "online",
             "demo": demo is not None,
+            "sample_ready": demo is not None and demo.available(),
             "assistant": demo is None and bool(os.getenv("OPENAI_API_KEY")),
             "model": model.status(),
             "upload_mb": LIMIT // 1048576,
@@ -193,7 +194,9 @@ def router(repo, sessions, *, demo=None):
         camera: ResourceId = "upload",
         threshold: float = Query(0.025, ge=0, le=0.2),
     ):
-        if not await run_in_threadpool(repo.valid_camera, camera):
+        if camera == "training" or not await run_in_threadpool(
+            repo.valid_camera, camera
+        ):
             raise HTTPException(404, "Unknown camera profile.")
         source = Path(file.filename or "").name.strip()
         suffix = Path(source).suffix.lower()

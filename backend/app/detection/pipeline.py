@@ -91,6 +91,13 @@ class Pipeline:
         self.tracker = Tracker()
         self.count = 0
 
+    def cut(self):
+        """Drop episode and motion history across known scene cuts. Never reuse IDs."""
+        self.tracker.tracks.clear()
+        self.risk.tracks.clear()
+        self.risk.inside.clear()
+        self.risk.near.clear()
+
     def process(self, frame, offset=None):
         observed_at = now()
         h, w = frame.shape[:2]

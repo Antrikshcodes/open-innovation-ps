@@ -1,6 +1,6 @@
 """Optional noncommercial test input. Never adds records or annotations to SiteGuard."""
 
-from hashlib import sha256
+from hashlib import file_digest, sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
@@ -69,6 +69,10 @@ def build(folder, read=download):
             writer.release()
         target.with_suffix(".txt").write_text(CREDIT, encoding="utf-8")
         clip.replace(target)
+        with target.open("rb") as stream:
+            target.with_suffix(".sha256").write_text(
+                file_digest(stream, "sha256").hexdigest()
+            )
     return target
 
 
