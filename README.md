@@ -8,6 +8,19 @@ SiteGuard analyzes construction footage on a local workstation. Its **Risk timel
 
 [Three-minute demo](docs/DEMO.md) · [Product review](docs/PRODUCT-REVIEW.md) · [Phase 4 results and commits](docs/PHASE-4.md) · [Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [API](docs/API.md) · [Model card](docs/MODEL.md)
 
+## For CodeBuild judges
+
+[Download the eight-slide PowerPoint](https://github.com/Antrikshcodes/open-innovation-ps/raw/main/docs/pitch/SiteGuard-AI.pptx) or read the [slide outline](docs/pitch/pitch-deck-outline.md). The deck includes a real detector run on credited synthetic images by Simuletic under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See the [visual guide and media terms](docs/pitch/presentation-design-guide.md) before reuse.
+
+**Look at 00:09 on slide 4.** Three workers triggered the same training boundary. The detector found a helmet and vest on W9. Both checks for W5 were uncertain. A reviewer can step between them at that moment, inspect the original marked frame and record separate decisions. This example demonstrates the review workflow. Field performance remains unmeasured.
+
+| Goal | Start here |
+| --- | --- |
+| Present in three minutes | [Speaker script](docs/pitch/3-minute-pitch.md) and [submission descriptions](docs/pitch/submission-description.md) |
+| Run the product locally | [Preparation checklist](docs/pitch/demo-checklist.md) and [2:40 live walkthrough](docs/pitch/live-demo-script.md) |
+| Inspect the engineering | [Feature matrix](docs/pitch/feature-matrix.md) and [architecture diagram](docs/pitch/architecture-explanation.md) |
+| Challenge a claim | [Evidence audit](docs/pitch/claims-and-evidence.md) and [57 judge questions](docs/pitch/judge-qa.md) |
+
 ## Why SiteGuard
 
 A supervisor reviewing long recordings must find the few frames that deserve attention and record the follow-up. SiteGuard samples a webcam or recording, tracks workers within the session and groups repeated observations into reviewable episodes. Each detected incident links to annotated evidence, a source, a timestamp and a review history. Low-confidence or conflicting PPE evidence stays uncertain.
@@ -83,7 +96,7 @@ bash scripts/rehearse.sh --synthetic
 bash scripts/start.sh --demo
 ```
 
-Open the [isolated demo](http://127.0.0.1:3100) and check the **Local demo** label. Run `bash scripts/check.sh --demo` in a second terminal to verify both services. The API on 8100 uses local storage and the OpenCV CPU runtime. No cloud credentials are required. Prepare the reel and build before going offline.
+Open the [isolated demo](http://127.0.0.1:3100) and check the **Local demo** label. In a second terminal at the repository root, run `bash scripts/check.sh --pitch` before the guided demonstration. It checks for an empty rehearsal, verifies the synthetic reel and loads the detector. Use `bash scripts/check.sh --demo` for an existing session or an approved upload without the reel. The API on 8100 uses local storage and the OpenCV CPU runtime. No cloud credentials are required. Prepare the reel and build before going offline.
 
 Choose **Try synthetic reel → Run sample analysis → Open risk timeline**. The reel uses eight repeated, labelled synthetic stills. Inference runs on demand. The training profile starts with a sample boundary and resets tracks between scenes. If no alert appears, check the observations and profile. Choose **Overview → Reset demo → Start fresh** between presentations. The previous database and evidence remain in `backend/data/demos`. See the [three-minute walkthrough](docs/DEMO.md) for narration, attribution and recovery.
 
