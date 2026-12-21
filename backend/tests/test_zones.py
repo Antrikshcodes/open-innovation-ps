@@ -25,3 +25,30 @@ def test_anchor_not_box_overlap():
     assert contains(square, anchor((20, 20, 140, 180), 200, 200, "center"))
     assert gap((0, 0, 5, 5), (1, 1, 9, 9), 30, 40) == 0
     assert gap((0, 0, 5, 5), (8, 9, 10, 11), 30, 40) == 0.1
+
+
+def test_zone_api(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    api = TestClient(create_app(tmp_path))
+    zone = dict(camera_id="upload", name="Pit", points=square)
+    path = "/api/zones"
+    assert (
+        api.post(path, json=zone | {"points": [[0, 0], [0, 2], [1, 0]]}).status_code
+        == 422
+    )
+    assert api.post(path, json=zone | {"camera_id": "unknown"}).status_code == 404
+    first = api.post(path, json=zone).json()
+    api.post(path, json=zone | {"name": "Gate"})
+    assert (
+        len(TestClient(create_app(tmp_path)).get(path + "?camera_id=upload").json())
+        == 2
+    )
+    assert not api.get(path + "?camera_id=default").json()
+    key = path + "/" + first["id"]
+    updated = api.put(key, json=zone | {"name": "Trench", "enabled": False}).json()
+    assert not updated["enabled"] and updated["name"] == "Trench"
+    assert api.delete(key).status_code == 204
+    assert api.delete(key).status_code == 404

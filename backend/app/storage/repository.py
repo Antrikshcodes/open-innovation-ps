@@ -9,6 +9,8 @@ from uuid import uuid4
 
 from app.schemas import Camera, Incident
 
+from .zones import Zones
+
 
 def now():
     return datetime.now(UTC).isoformat(timespec="milliseconds")
@@ -20,13 +22,15 @@ def unpack(row):
     return data
 
 
-class Repository:
+class Repository(Zones):
     def __init__(self, root: Path):
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
         with self.connection() as db:
             db.executescript("""
             PRAGMA journal_mode=WAL;
+            CREATE TABLE IF NOT EXISTS zones(id TEXT PRIMARY KEY,camera_id TEXT,name TEXT,severity TEXT,enabled INTEGER,reference TEXT,points TEXT);
+            CREATE INDEX IF NOT EXISTS zones_camera ON zones(camera_id);
             CREATE TABLE IF NOT EXISTS incidents(
               id TEXT PRIMARY KEY,timestamp TEXT,source TEXT,type TEXT,confidence REAL,
               severity TEXT,description TEXT,bbox TEXT,offset REAL,status TEXT,evidence TEXT);
@@ -147,6 +151,7 @@ class Repository:
                 "DELETE FROM cameras WHERE id=? RETURNING name", (key,)
             ).fetchone()
             if row:
+                db.execute("DELETE FROM zones WHERE camera_id=?", (key,))
                 db.execute(
                     "INSERT INTO events VALUES (?,?)",
                     (now(), f"Camera removed · {row[0]}"),

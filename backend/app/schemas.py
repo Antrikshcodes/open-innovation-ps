@@ -43,3 +43,23 @@ class Camera(Input):
     device_id: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512)
     ]
+
+
+Unit = Annotated[float, Field(ge=0, le=1)]
+ResourceId = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9_-]{1,64}$")]
+
+
+class Zone(Input):
+    camera_id: ResourceId
+    name: Name
+    severity: Severity = "High"
+    enabled: bool = True
+    reference: Literal["feet", "center"] = "feet"
+    points: list[tuple[Unit, Unit]] = Field(min_length=3, max_length=32)
+
+    @field_validator("points")
+    @classmethod
+    def simple_polygon(cls, value):
+        from app.detection.geometry import validate
+
+        return validate(value)

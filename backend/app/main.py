@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.routes import router
+from app.api.zones import zone_routes
 from app.config import DATA, LIMIT, ORIGINS
 from app.detection.model import Detector
 from app.services.media import Sessions
@@ -15,6 +16,7 @@ def create_app(root=DATA, model=None):
     repo = Repository(root)
     sessions = Sessions(repo, model or Detector())
     app.include_router(router(repo, sessions))
+    app.include_router(zone_routes(repo))
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
