@@ -103,7 +103,31 @@ export default function Overview({
         </Heading>
       )}
       <ErrorBox error={error} retry={reload} />
-      {!s && !error && <div className="loading">Loading site data…</div>}
+      {!s && !error && (
+        <div className="loading" role="status">
+          Loading site data…
+        </div>
+      )}
+      {error && (
+        <section className="scene">
+          <Blueprint />
+          <div className="scene-content">
+            <div className="eyebrow">
+              <Radio size={16} /> Local workspace
+            </div>
+            <h2>Waiting for the API</h2>
+            <p>
+              Start the local server to load camera status, incident history and
+              safety trends.
+            </p>
+            <Button variant="outline" asChild>
+              <Link href="/settings">
+                View setup <ArrowRight />
+              </Link>
+            </Button>
+          </div>
+        </section>
+      )}
       {s && (
         <div className="stack">
           <div className="tiles">
