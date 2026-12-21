@@ -111,6 +111,14 @@ export type Job = {
   latest: Result | null;
   progress: number | null;
   samples: number;
+  summary: {
+    workers: number;
+    helmets: number;
+    vests: number;
+    uncertain: number;
+    compliant: number;
+    violation: number;
+  };
   error: string | null;
 };
 

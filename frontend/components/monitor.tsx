@@ -45,6 +45,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
     [error, fail] = useState("");
   const [file, selectFile] = useState<File | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const [summary, summarize] = useState<Job["summary"] | null>(null);
   const [progress, setProgress] = useState<number | null>(0);
   const [running, run] = useState<"camera" | "upload" | null>(null);
   const [profile, setProfile] = useState("upload");
@@ -106,6 +107,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
     active.current = controller;
     job.current = "";
     setResult(null);
+    summarize(null);
     setProgress(0);
     fail("");
     run(kind);
@@ -250,6 +252,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
         phaseSet("Analyzing");
         samples = data.samples;
         setProgress(data.progress);
+        summarize(data.summary);
         if (data.latest) setResult(data.latest);
         if (data.error) {
           finish("Failed", data.error);
@@ -315,6 +318,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
   const uploadMode = mode === "upload";
   const switchMode = () => {
     setResult(null);
+    summarize(null);
     phaseSet("Idle");
     fail("");
     setChoice({ route: "", value: "" });
@@ -633,6 +637,34 @@ export default function Monitor({ visible }: { visible: boolean }) {
             </section>
             <section className="panel padded controls">
               <h2>Session summary</h2>
+              {summary && (
+                <div className="observations">
+                  <div className="row">
+                    <strong>Worker samples</strong>
+                    <b>{summary.workers}</b>
+                  </div>
+                  <div className="row">
+                    Helmet detected<strong>{summary.helmets}</strong>
+                  </div>
+                  <div className="row">
+                    Vest detected<strong>{summary.vests}</strong>
+                  </div>
+                  <div className="row">
+                    PPE assessed
+                    <strong>
+                      {summary.violation + summary.compliant} of{" "}
+                      {summary.workers}
+                    </strong>
+                  </div>
+                  <div className="row">
+                    Uncertain<strong>{summary.uncertain}</strong>
+                  </div>
+                  <small>
+                    Counts include repeated observations. A worker needs three
+                    consistent samples for a PPE decision.
+                  </small>
+                </div>
+              )}
               {result && result.count > 0 && (
                 <Link
                   className="notice"

@@ -238,7 +238,12 @@ export default function Overview({
               note={
                 s.compliance == null
                   ? "No assessed observations"
-                  : days + " days · " + (end || "today") + " UTC"
+                  : (s.compliant + s.violation).toLocaleString() +
+                    " of " +
+                    (s.compliant + s.violation + s.uncertain).toLocaleString() +
+                    " assessed · " +
+                    days +
+                    "d"
               }
             />
           </div>
