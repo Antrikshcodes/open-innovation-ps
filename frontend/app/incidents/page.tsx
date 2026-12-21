@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronRight, Search, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,12 +20,18 @@ function Register() {
     params = useSearchParams();
   const { interval } = useSystem();
   const [q, query] = useState("");
+  const [term, setTerm] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setTerm(q.trim()), 220);
+    return () => clearTimeout(t);
+  }, [q]);
+  const [notice, notify] = useState("");
   const id = params.get("id");
   const limit = 15,
     offset = Number(params.get("offset")) || 0;
   const request = new URLSearchParams(params);
   request.delete("id");
-  request.set("q", q);
+  request.set("q", term);
   request.set("limit", String(limit));
   const { data, error, reload } = useData<List>(
     "/api/incidents?" + request,
@@ -60,6 +66,14 @@ function Register() {
         title="Incidents"
         subtitle="Investigate PPE alerts and review supporting evidence."
       />
+      {notice && (
+        <div role="status" className="notice row">
+          {notice}
+          <Button size="sm" variant="ghost" onClick={() => notify("")}>
+            Dismiss
+          </Button>
+        </div>
+      )}
       <section className="panel register">
         <div className="filters">
           <label className="search">
@@ -153,7 +167,7 @@ function Register() {
         {data && (
           <>
             <div className="table-scroll">
-              <table>
+              <table aria-label="Incident register">
                 <thead>
                   <tr>
                     {[
@@ -165,7 +179,9 @@ function Register() {
                       "Status",
                       "",
                     ].map((n) => (
-                      <th key={n}>{n}</th>
+                      <th scope="col" key={n}>
+                        {n}
+                      </th>
                     ))}
                   </tr>
                 </thead>
@@ -246,7 +262,11 @@ function Register() {
         <IncidentDetail
           key={id}
           id={id}
-          changed={reload}
+          changed={(status) => {
+            notify("Review saved · " + status);
+            reload();
+            window.dispatchEvent(new Event("siteguard:refresh"));
+          }}
           close={() => change("id", "")}
         />
       )}

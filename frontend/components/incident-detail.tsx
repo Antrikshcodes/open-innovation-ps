@@ -14,7 +14,7 @@ export default function IncidentDetail({
 }: {
   id: string;
   close: () => void;
-  changed: () => void;
+  changed: (status: string) => void;
 }) {
   const {
     data: item,
@@ -35,7 +35,7 @@ export default function IncidentDetail({
         { status, notes: notes ?? item?.notes ?? "", resolution },
         "PATCH",
       );
-      changed();
+      changed(status);
       close();
     } catch (e) {
       fail(message(e));
@@ -57,17 +57,29 @@ export default function IncidentDetail({
       {item && (
         <>
           {item.evidence && !broken ? (
-            <Image
-              unoptimized
-              alt="Annotated incident evidence"
-              width={960}
-              height={540}
-              src={API + item.evidence}
-              className="evidence"
-              onError={() => hide(true)}
-            />
+            <a
+              href={API + item.evidence}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open full-size evidence in a new tab"
+            >
+              <Image
+                unoptimized
+                alt="Annotated incident evidence"
+                width={960}
+                height={540}
+                src={API + item.evidence}
+                className="evidence"
+                loading="eager"
+                onError={() => hide(true)}
+              />
+            </a>
           ) : (
-            <p className="notice">No evidence image available.</p>
+            <p className="notice">
+              {item.evidence
+                ? "Evidence could not load. Check access and reopen this record."
+                : "No evidence was attached."}
+            </p>
           )}
           <div className="details">
             <div>

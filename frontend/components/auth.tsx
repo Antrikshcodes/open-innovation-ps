@@ -15,7 +15,16 @@ export default function Auth({ children }: { children: React.ReactNode }) {
   }, [reload]);
   if (!data && !error)
     return <main className="loading">Connecting to SiteGuard…</main>;
-  if (!data || data.authenticated) return children;
+  if (!data)
+    return (
+      <main className="loading">
+        <ErrorBox
+          error={error || "Unable to check workspace access."}
+          retry={reload}
+        />
+      </main>
+    );
+  if (data.authenticated) return children;
   return (
     <div className="grid min-h-dvh place-items-center p-5">
       <form

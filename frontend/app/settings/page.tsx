@@ -92,13 +92,32 @@ export default function Settings() {
             <Badge value={health?.model.state || "Unknown"} />
           </div>
           <div className="row">
-            Compute device
+            Selected device
             <strong>{health?.model.device.toUpperCase() || "—"}</strong>
           </div>
           <small>
             Checks for helmets and safety vests. Only repeated explicit negative
             detections trigger incidents.
           </small>
+          {health?.model.thresholds && (
+            <details>
+              <summary className="cursor-pointer">
+                Confidence thresholds
+              </summary>
+              {Object.entries(health.model.thresholds).map(([name, n]) => (
+                <div key={name} className="row">
+                  <span className="capitalize">
+                    {name === "negative" ? "Explicit missing PPE" : name}
+                  </span>
+                  <strong>{Math.round(100 * n)}%</strong>
+                </div>
+              ))}
+              <small>
+                Set thresholds in the root .env file and restart FastAPI. Device
+                selection alone does not verify inference.
+              </small>
+            </details>
+          )}
           <ErrorBox error={failure || health?.model.error || ""} />
           <Button variant="outline" disabled={!health || busy} onClick={check}>
             {busy ? "Loading…" : "Load and verify model"}

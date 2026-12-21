@@ -11,6 +11,7 @@ export type Health = {
     state: "missing" | "installed" | "ready" | "error";
     device: string;
     error: string | null;
+    thresholds?: Record<string, number>;
   };
   upload_mb: number;
   sample_fps: number;
@@ -131,8 +132,11 @@ export async function api<T>(
     r = await fetch(API + path, {
       credentials: "include",
       cache: "no-store",
-      signal: AbortSignal.timeout(30000),
       ...options,
+      signal: AbortSignal.any([
+        AbortSignal.timeout(options.body instanceof FormData ? 180000 : 30000),
+        ...(options.signal ? [options.signal] : []),
+      ]),
     });
   } catch (e) {
     if (e instanceof TypeError)
@@ -166,12 +170,20 @@ export function useData<T>(path: string | null, interval = 0) {
   const reload = useCallback(() => bump((k) => k + 1), []);
   useEffect(() => {
     if (!path) return;
+    const controller = new AbortController();
     let closed = false,
       timer: number;
     async function read(url: string) {
       try {
-        const data = await api<T>(url);
-        if (!closed) set({ path: url, data });
+        const data = await api<T>(url, { signal: controller.signal });
+        if (!closed)
+          set((prev) =>
+            prev.path === url &&
+            !prev.error &&
+            JSON.stringify(prev.data) === JSON.stringify(data)
+              ? prev
+              : { path: url, data },
+          );
       } catch (e) {
         if (!closed) set({ path: url, error: message(e) });
       } finally {
@@ -184,6 +196,7 @@ export function useData<T>(path: string | null, interval = 0) {
     return () => {
       window.removeEventListener("siteguard:refresh", reload);
       closed = true;
+      controller.abort();
       clearTimeout(timer);
     };
   }, [key, path, interval, reload]);
