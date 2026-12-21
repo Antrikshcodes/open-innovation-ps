@@ -4,6 +4,7 @@ import os
 from contextvars import ContextVar
 from dataclasses import dataclass
 from secrets import token_urlsafe
+from threading import Lock
 from time import monotonic
 from urllib.parse import urlparse
 from uuid import UUID
@@ -49,8 +50,6 @@ class Settings:
                 "SITEGUARD_OPERATOR_ID",
             )
         )
-        if not any((url, key, dsn, owner)):
-            return None
         if (
             not all((url, key, dsn, owner))
             or urlparse(url).scheme != "https"
@@ -70,12 +69,15 @@ class Supabase:
             base_url=config.url, headers={"apikey": config.publishable}, timeout=12
         )
         self.failures = []
+        self.lock = Lock()
 
     def login(self, body):
-        self.failures = [t for t in self.failures if monotonic() - t < 60]
-        if len(self.failures) >= 8:
-            raise HTTPException(429, "Too many sign-in attempts. Wait one minute.")
-        self.failures.append(monotonic())
+        with self.lock:
+            now = monotonic()
+            self.failures = [t for t in self.failures if now - t < 60]
+            if len(self.failures) >= 8:
+                raise HTTPException(429, "Too many sign-in attempts. Wait one minute.")
+            self.failures.append(now)
         try:
             r = self.client.post(
                 "/auth/v1/token?grant_type=password",
@@ -92,7 +94,13 @@ class Supabase:
                 raise HTTPException(403, "This account cannot access this workstation.")
             lifetime = min(3600, int(data["expires_in"]))
             sid = token_urlsafe(32)
-            self.sessions[sid] = (data["access_token"], monotonic() + lifetime)
+            if lifetime <= 0 or not data["access_token"]:
+                raise ValueError("Invalid session")
+            with self.lock:
+                self.sessions = {
+                    k: v for k, v in self.sessions.items() if v[1] > monotonic()
+                }
+                self.sessions[sid] = (data["access_token"], monotonic() + lifetime)
             return sid, lifetime
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
             raise HTTPException(
@@ -100,11 +108,12 @@ class Supabase:
             ) from exc
 
     def session(self, sid):
-        item = self.sessions.get(sid)
-        if item and item[1] > monotonic():
-            return item
-        self.sessions.pop(sid, None)
-        return None
+        with self.lock:
+            item = self.sessions.get(sid)
+            if item and item[1] > monotonic():
+                return item
+            self.sessions.pop(sid, None)
+            return None
 
     def evidence(self, key, method, body=None):
         jwt = token.get()
@@ -206,7 +215,8 @@ def auth_routes(cloud):
     @api.post("/logout")
     def logout(request: Request, response: Response):
         if cloud:
-            cloud.sessions.pop(request.cookies.get(COOKIE), None)
+            with cloud.lock:
+                cloud.sessions.pop(request.cookies.get(COOKIE), None)
         response.delete_cookie(COOKIE)
         return {"authenticated": False}
 

@@ -1,4 +1,7 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -15,7 +18,24 @@ from app.storage.repository import Repository
 
 
 def create_app(root=DATA, model=None):
-    app = FastAPI(title="SiteGuard AI", version="0.1.0")
+    @asynccontextmanager
+    async def lifespan(app):
+        try:
+            yield
+        finally:
+            if cloud:
+                repo.pool.close()
+                cloud.client.close()
+
+    app = FastAPI(title="SiteGuard AI", version="0.3.0", lifespan=lifespan)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request, exc):
+        # FastAPI includes invalid input by default, even on sign-in failures.
+        return JSONResponse(
+            {"detail": [{"msg": e["msg"], "loc": e["loc"]} for e in exc.errors()]}, 422
+        )
+
     config = Settings.load() if root == DATA else None
     cloud = Supabase(config) if config else None
     repo = PostgresRepository(root, cloud) if cloud else Repository(root)

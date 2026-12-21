@@ -64,7 +64,8 @@ def test_missing_and_partial_config(monkeypatch):
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("SITEGUARD_STORAGE", "supabase")
-    assert Settings.load() is None
+    with pytest.raises(RuntimeError, match="Incomplete"):
+        Settings.load()
     monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
     with pytest.raises(RuntimeError):
         Settings.load()
