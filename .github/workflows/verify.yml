@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   mac-inference:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 15
     env:
       SITEGUARD_DEVICE: cpu
@@ -32,7 +32,7 @@ jobs:
           python -m pip install -r requirements.txt
           python download_model.py
           python sample_clip.py
-          python preflight.py data/samples/synthetic-ppe-test.avi
+          SITEGUARD_ENGINE=torch python preflight.py data/samples/synthetic-ppe-test.avi
           python -m pytest -q
   local-stack:
     runs-on: ubuntu-latest
@@ -61,7 +61,7 @@ jobs:
         run: |
           python download_model.py
           python sample_clip.py
-          python preflight.py data/samples/synthetic-ppe-test.avi
+          SITEGUARD_ENGINE=torch python preflight.py data/samples/synthetic-ppe-test.avi
           python -m pytest -q
       - name: Check migrations and PostgreSQL tenant isolation
         working-directory: backend
