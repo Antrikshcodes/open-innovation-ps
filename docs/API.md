@@ -1,6 +1,43 @@
 # SiteGuard local API
 
-The default base URL is `http://127.0.0.1:8000`. FastAPI serves the interactive specification at [/docs](http://127.0.0.1:8000/docs) and JSON at [/openapi.json](http://127.0.0.1:8000/openapi.json). Run a single worker. The API assumes a trusted local operator. It has no authentication or tenant isolation.
+The default base URL is `http://127.0.0.1:8000`. FastAPI serves the interactive specification at [/docs](http://127.0.0.1:8000/docs) and JSON at [/openapi.json](http://127.0.0.1:8000/openapi.json). Run a single worker. The API assumes a trusted local operator. Local storage mode has no authentication or tenant isolation.
+
+## Phase 2 extensions
+
+Use `GET /api/auth/status` to discover storage and login state. Cloud mode uses `POST /api/auth/login` with email and password and `POST /api/auth/logout`. The cookie is automatically sent with credentialed browser requests. See [configuration](CLOUD.md). Omit provider credentials to use local mode.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | /api/zones?camera_id=upload | Filter or list stored polygons |
+| POST | /api/zones | Save a polygon and return its ID |
+| PUT | /api/zones/{id} | Replace all editable fields, including the enabled flag |
+| DELETE | /api/zones/{id} | Delete configuration while keeping incident history |
+| GET | /api/sessions | Active summary and last 50 persisted sessions |
+| GET | /api/analytics | Supply days (1–90), optional end date, camera_id or zone_id for counts, severity and UTC time buckets |
+| GET | /api/reports | Last 20 export records |
+| GET | /api/reports/export | Specify format=csv or pdf and kind=daily, weekly, incident, camera or zone. Daily and weekly fix the period. Camera and zone need camera_id and zone_id respectively. Optional end date in YYYY-MM-DD |
+| POST | /api/assistant/facts | Local question with topic and days, limited to supported intents |
+| POST | /api/assistant | Free text in the question field, up to 400 characters. Requires a configured server key |
+| WS | /ws/events | Active sessions and created or updated incident summaries. Reconnect with a fresh HTTP read |
+
+Example zone body
+
+```json
+{
+  "camera_id": "upload",
+  "name": "Excavation",
+  "severity": "High",
+  "enabled": true,
+  "reference": "feet",
+  "points": [[0.15,0.55],[0.60,0.50],[0.72,0.90],[0.20,0.90]]
+}
+```
+
+Use the reserved profile `upload` for footage, `default` for the default browser webcam, or a registered camera ID. Camera removal also removes its stored zones. For webcam monitoring omit the camera query parameter when using the default device. For recordings use `POST /api/video/analyze?camera=upload&threshold=0.025`. Both paths accept threshold as a 0–0.20 fraction. The UI converts percent to this ratio. The alternative reference point is `center`.
+
+Incident filters also accept zone_id, camera_id, session_id and worker_id. Use session_id and worker_id together because IDs restart per stream. Additional types are Restricted zone entry and Potential proximity risk. A review PATCH can include notes and resolution. The detail response includes an ordered reviews list. Acknowledged and Resolved are additional statuses. Resolving requires nonempty resolution text. The previous values remain in review history.
+
+A monitor result includes session_id, camera_id, machinery and zones. Worker observations include the list of zone IDs and nearby machine IDs. The events socket emits a snapshot with active, changes and sequence fields. Each change carries its kind, sequence and an incident summary. The client refreshes affected lists on a change and after reconnect. A server restart resets sequence numbers.
 
 ## HTTP
 
@@ -57,4 +94,4 @@ All boxes use pixels [left, top, right, bottom] relative to the returned frame. 
 
 Workers monitored is the sum of the last frame's tracked workers over running video and webcam sessions. It is not a count of unique people across time or cameras. Compliance is 100 × compliant samples divided by known samples, null if no samples qualify. The overview uses a seven-day window. Total incidents includes dismissed records. Charts exclude dismissed records and group by analysis date. Incident review does not rewrite raw PPE samples.
 
-SQLite runs in WAL mode. `app/storage/repository.py` owns persistence and evidence lookup. To migrate, implement the same operations with PostgreSQL transactions, private object storage and authenticated, scoped reads. Replace in-process sessions with a shared worker queue before adding replicas. Add access policies per site, retention controls and an audit log before exposing the API to a network.
+SQLite runs in WAL mode. Supabase mode uses the same domain operations through a PostgreSQL adapter and a private bucket. See [the architecture](ARCHITECTURE.md) for data boundaries.

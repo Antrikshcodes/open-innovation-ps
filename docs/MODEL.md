@@ -21,13 +21,17 @@ The model card lists MIT. Ultralytics publishes its own [AGPL-3.0 and Enterprise
 | 6 no-hardhat | Helmet not detected |
 | 12 safety vest | Vest detected |
 | 8 no-safety vest | Vest not detected |
+| 2 excavators | Excavator |
+| 13 dump truck | Dump truck |
+| 15 truck | Truck |
+| 16 wheel loader | Wheel loader |
 
-The remaining classes are barricade, dumpster, excavators, gloves, mask, no-mask, safety net, safety shoes, dump truck, mini-van, truck and wheel loader. SiteGuard normalizes names instead of relying on numeric order and rejects a checkpoint without all five required classes.
+The remaining classes are barricade, dumpster, gloves, mask, no-mask, safety net, safety shoes and mini-van. The model has no forklift or crane label. Machine observations score at least 0.50. See [visual proximity and tracking](ARCHITECTURE.md) for episode rules. SiteGuard normalizes names instead of relying on numeric order and rejects a checkpoint without all five required classes.
 
 ## Decision policy
 
 1. Load one Ultralytics detector per API process on demand. Use 640 px inference, confidence floor 0.35, and a maximum of 100 predictions. Serialize model calls. Auto selects Apple MPS if available and retries on CPU after a runtime failure.
-2. Keep people scoring at least 0.50. Match workers within one session by greedy, one-to-one intersection over union of at least 0.35. Forget after six missed samples. This uses no face recognition or biometric identity.
+2. Keep people scoring at least 0.50. Match workers within one session by greedy one-to-one motion-predicted intersection over union of at least 0.35. Forget after six missed samples. This uses no face recognition or biometric identity.
 3. Attribute a PPE box only if its center belongs to exactly one plausible worker region. Relative to worker height, head centers must be between −6% and 32% and torso centers between 18% and 73%. Limit head box height to 43% and gear width to 110% of worker width. Ambiguous ownership, conflicts, missing boxes and low confidence yield **Uncertain detection**.
 4. Require positive evidence of at least 0.50 or an explicit negative detection of at least 0.65. For that track, three consecutive negative samples of the same item create a review alert. One helmet alert is High and one vest alert is Medium. These are triage defaults. The confidence is the triggering class score on sample three.
 5. Suppress repeats until that item is positive for three consecutive samples or the track expires. Unknown samples break the streak but keep the alert suppressed. A worker is assessed compliant only after three consecutive positives for both items. Other samples without a sustained negative are uncertain.
