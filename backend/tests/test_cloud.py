@@ -55,6 +55,43 @@ def test_supabase_auth_and_storage():
     assert c.get("/protected").status_code == 401
 
 
+def test_revoked_socket_blocks_pending_output_and_next_request():
+    from time import monotonic
+    from fastapi import WebSocket
+    from app.config import ORIGINS
+    from app.storage.cloud import COOKIE
+
+    cloud = Supabase(Settings("https://example.supabase.co", "test", "unused", "account"))
+    cloud.sessions["fixture"] = ("dummy", monotonic() + 30)
+    app = FastAPI()
+    app.add_middleware(Gate, cloud=cloud)
+    app.include_router(auth_routes(cloud))
+
+    @app.websocket("/pending")
+    async def pending(socket: WebSocket):
+        await socket.accept()
+        await socket.receive_text()
+        cloud.sessions.clear()
+        try:
+            await socket.send_json({"private": True})
+        except WebSocketDisconnect:
+            return
+
+    c = TestClient(app)
+    c.cookies.set(COOKIE, "fixture")
+    with c.websocket_connect("/pending", headers={"Origin": ORIGINS[0]}) as socket:
+        socket.send_text("start")
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_json()
+        assert closed.value.code == 1008
+    assert c.get("/api/auth/status").json()["authenticated"] is False
+    assert c.get("/protected").status_code == 401
+    cloud.sessions["fixture"] = ("dummy", monotonic() - 1)
+    assert c.get("/protected").status_code == 401
+    assert "fixture" not in cloud.sessions
+    cloud.client.close()
+
+
 def test_missing_and_partial_config(monkeypatch):
     for name in (
         "SUPABASE_URL",

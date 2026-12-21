@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Request, Response, WebSocketDisconnect
 from pydantic import Field, SecretStr
 from starlette.datastructures import Headers
 from starlette.requests import HTTPConnection
@@ -183,17 +183,27 @@ class Gate:
             if not socket:
                 return await self.app(scope, receive, send)
 
+            closed = False
+
+            async def expire():
+                nonlocal closed
+                if not closed:
+                    closed = True
+                    await send({"type": "websocket.close", "code": 1008})
+
             async def checked():
                 message = await receive()
-                if not self.cloud.session(sid):
-                    await send({"type": "websocket.close", "code": 1008})
+                if message["type"] != "websocket.disconnect" and not self.cloud.session(sid):
+                    await expire()
                     return {"type": "websocket.disconnect", "code": 1008}
                 return message
 
             async def guarded_send(message):
-                if message["type"] == "websocket.send" and not self.cloud.session(sid):
-                    await send({"type": "websocket.close", "code": 1008})
-                    raise RuntimeError("Session expired")
+                if closed:
+                    return
+                if message["type"] in ("websocket.send", "websocket.accept") and not self.cloud.session(sid):
+                    await expire()
+                    raise WebSocketDisconnect(code=1008)
                 await send(message)
 
             await self.app(scope, checked, guarded_send)
