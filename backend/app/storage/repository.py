@@ -270,6 +270,17 @@ class Repository(Zones):
                     (now()[:10], ok, violation, uncertain),
                 )
 
+    def assessed(self, start, end):
+        """Only sample counts are needed to answer the PPE question."""
+        with self.connection() as db:
+            row = db.execute(
+                """SELECT COALESCE(SUM(compliant),0) AS good,
+                          COALESCE(SUM(violation),0) AS bad
+                   FROM samples WHERE day BETWEEN ? AND ?""",
+                (str(start), str(end)),
+            ).fetchone()
+        return int(row["good"]), int(row["bad"])
+
     def stats(self, days, end=None):
         today = end or datetime.now(UTC).date()
         until = str(today + timedelta(days=1))

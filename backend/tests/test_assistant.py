@@ -7,6 +7,22 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 
 
+def test_compliance_needs_no_incident_rows(tmp_path, monkeypatch):
+    from app.services.assistant import facts, Intent
+    from app.storage.repository import Repository
+
+    repo = Repository(tmp_path)
+    for method in ("stats", "records"):
+        monkeypatch.setattr(repo, method, lambda *args: pytest.fail("unexpected incident query"))
+    query = Intent(topic="compliance", days=1)
+    repo.observe(0, 0, 5)
+    assert "unknown" in facts(repo, query)["answer"]
+    repo.observe(3, 1, 2)
+    result = facts(repo, query)
+    assert result["answer"].startswith("75.0% of 4 assessed")
+    assert not result["references"] and result["start"] == result["end"]
+
+
 class Reply:
     def __init__(self, topic):
         self.topic = topic

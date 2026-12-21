@@ -100,6 +100,8 @@ def test_cloud_sql(tmp_path):
         a.observe(2, 1, 0)
         a.observe(1, 0, 1)
         assert a.stats(7)["compliance"] == 75
+        assert a.assessed("2000-01-01", "2999-01-01") == (3, 1)
+        assert b.assessed("2000-01-01", "2999-01-01") == (0, 0)
         assert b.stats(7)["total"] == 0
         assert a.remove(c["id"]) and not a.zones()
     finally:

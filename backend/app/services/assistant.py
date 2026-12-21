@@ -97,7 +97,21 @@ def facts(repo, intent: Intent):
             "answer": "I can’t answer that from the available safety data. Try a suggested question.",
             "references": [],
         }
-    data, items = aggregate(repo, *period(days))
+    start, end = period(days)
+    if topic == "compliance":
+        good, bad = repo.assessed(start, end)
+        n = good + bad
+        text = (
+            f"{round(100 * good / n, 1)}% of {n} assessed worker samples had both PPE items. Repeated observations count separately."
+            if n
+            else "No assessed worker samples. Compliance is unknown."
+        )
+        return {
+            "answer": text, "start": str(start), "end": str(end),
+            "topic": topic, "references": [],
+        }
+
+    data, items = aggregate(repo, start, end)
     refs = items
     types = {
         "helmet": "Helmet not detected",
@@ -106,16 +120,7 @@ def facts(repo, intent: Intent):
         "zone_count": "Restricted zone entry",
     }
     keys = {"categories": "categories", "camera": "cameras", "zone": "zones"}
-    if topic == "compliance":
-        stats = repo.stats(days)
-        n = stats["compliant"] + stats["violation"]
-        text = (
-            f"{stats['compliance']}% of {n} assessed worker samples had both PPE items. This is a sample rate, not a unique worker count."
-            if n
-            else "No assessed worker samples. Compliance is unknown."
-        )
-        refs = []
-    elif not items:
+    if not items:
         text = "No non-dismissed incidents in this period."
     elif topic in types:
         refs = [i for i in items if i["type"] == types[topic]]
