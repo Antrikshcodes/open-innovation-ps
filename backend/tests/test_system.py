@@ -166,6 +166,10 @@ def test_upload(client, tmp_path, monkeypatch):
     assert response.status_code == 202
     report = client.get("/api/video/" + response.json()["id"]).json()
     assert (
+        client.get("/api/video/" + response.json()["id"] + "?after=4").json()["latest"]
+        is None
+    )
+    assert (
         report["state"] == "complete"
         and report["progress"] == 100
         and report["samples"] == 4
@@ -415,3 +419,39 @@ def test_two_streams_disconnect_restart_and_protocol(client):
     with client.websocket_connect("/ws/monitor") as fresh:
         assert fresh.receive_json()["session"] != first_id
     assert all(s["ended"] for s in client.get("/api/sessions").json()["history"])
+
+
+def test_job_resume_cancel_and_cleanup(tmp_path):
+    from app.services.media import Sessions
+    from app.storage.repository import Repository
+
+    sessions = Sessions(Repository(tmp_path), FixtureModel())
+    key = sessions.reserve("file.avi")
+    assert sessions.current_job()["id"] == key
+    assert "latest" not in sessions.current_job()
+    with pytest.raises(ValueError):
+        sessions.reserve("other.avi")
+    path = tmp_path / "upload-data.avi"
+    path.touch()
+    sessions.jobs[key]["cancel"] = True
+    sessions.video(key, path)
+    assert not path.exists() and sessions.current_job() is None
+    assert not sessions.snapshot()
+
+
+@pytest.mark.parametrize("shape", [(1920, 1080), (720, 1280), (3840, 2160)])
+def test_normalized_video_resolution(shape, tmp_path):
+    from app.detection.pipeline import Pipeline
+    from app.storage.repository import Repository
+
+    class Empty:
+        def predict(self, frame):
+            return []
+
+    w, h = shape
+    data = Pipeline(Empty(), Repository(tmp_path), "test").process(
+        np.zeros((h, w, 3), np.uint8)
+    )
+    assert max(data["width"], data["height"]) == 1280
+    assert data["width"] / data["height"] == pytest.approx(w / h, rel=0.002)
+    assert not data["incidents"]

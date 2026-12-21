@@ -53,15 +53,29 @@ def sample_video(path):
             raise ValueError(
                 "Unsupported video or unreadable frame rate. Try MP4 (H.264)."
             )
-        if max(width, height) > 4096 or width * height > 4096 * 2160:
+        if total > 0 and total / fps > 1800:
+            raise ValueError("Choose a clip of 30 minutes or less.")
+        if (
+            not (0 < width <= 4096 and 0 < height <= 4096)
+            or width * height > 4096 * 2160
+        ):
             raise ValueError("Video exceeds 4K. Resize it before upload.")
         index = 0
         next_sample = 0
         while video.grab():
+            if index >= 1800 * fps:
+                raise ValueError("Video exceeded the 30-minute analysis limit.")
             if index >= next_sample:
                 ok, frame = video.retrieve()
                 if not ok:
                     raise ValueError("Frame decode failed.")
+                h, w = frame.shape[:2]
+                if (
+                    max(w, h) > 4096
+                    or w * h > 4096 * 2160
+                    or max(w, h) > min(w, h) * 100
+                ):
+                    raise ValueError("Unsupported video dimensions.")
                 yield (
                     frame,
                     round(index / fps, 3),
@@ -155,6 +169,27 @@ class Sessions:
                 "cancel": False,
             }
         return key
+
+    def current_job(self):
+        with self.lock:
+            return next(
+                (
+                    {
+                        field: j[field]
+                        for field in (
+                            "id",
+                            "state",
+                            "progress",
+                            "source",
+                            "camera",
+                            "threshold",
+                        )
+                    }
+                    for j in self.jobs.values()
+                    if j["state"] in ("queued", "running")
+                ),
+                None,
+            )
 
     def video(self, key, path: Path):
         job = self.jobs[key]

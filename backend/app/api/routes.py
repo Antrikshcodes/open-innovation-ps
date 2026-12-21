@@ -217,9 +217,16 @@ def router(repo, sessions):
         tasks.add_task(sessions.video, key, path)
         return {"id": key}
 
+    @api.get("/api/video/current")
+    def current():
+        return sessions.current_job()
+
     @api.get("/api/video/{key}")
-    async def job(key: str):
-        return dict(require(sessions.jobs.get(key)))
+    async def job(key: str, after: int | None = Query(None, ge=0)):
+        data = dict(require(sessions.jobs.get(key)))
+        if after is not None and data["samples"] == after:
+            data["latest"] = None
+        return data
 
     @api.delete("/api/video/{key}")
     async def cancel(key: str):
