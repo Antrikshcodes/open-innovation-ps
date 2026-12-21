@@ -17,7 +17,7 @@ export default function Monitor({visible}:{visible:boolean}){
  const {health,error:offline,reload}=useSystem()
  const {data:cameras}=useData<Camera[]>(visible?"/api/cameras":null,5000)
  const [devices,setDevices]=useState<MediaDeviceInfo[]>([])
- const [choice,setChoice]=useState("")
+ const [choice,setChoice]=useState({route:"",value:""})
  const [phase,phaseSet]=useState("Idle"),[error,fail]=useState("")
  const [file,selectFile]=useState<File|null>(null)
  const [result,setResult]=useState<Result|null>(null)
@@ -28,7 +28,8 @@ export default function Monitor({visible}:{visible:boolean}){
  const video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null)
  const socket=useRef<WebSocket|null>(null),timer=useRef<number>(0),job=useRef("")
  const mode=running??(query.get("mode")==="upload"?"upload":"camera")
- const selected=choice||query.get("camera")||"default"
+ const route=query.get("camera")||""
+ const selected=(choice.route===route?choice.value:"")||route||"default"
  const busy=!!running
  const missing=health?.model.state==="missing"
  const release=useCallback(()=>{
@@ -141,8 +142,12 @@ export default function Monitor({visible}:{visible:boolean}){
  }catch(e){if(!signal.aborted)finish("Failed",message(e))}
  }
  const uploadMode=mode==="upload"
- const switchMode=()=>{setResult(null);phaseSet("Idle");fail("");setChoice("");setName("")}
- return <div hidden={!visible}>
+ const switchMode=()=>{setResult(null);phaseSet("Idle");fail("");setChoice({route:"",value:""});setName("")}
+ return <>
+ {!visible&&busy&&<div role="status" className="session-bar">
+ <Link href="/monitor"><Video size={16}/>{running==="camera"?"Camera in use":"Analyzing video"} · {result?.count??0} incidents</Link>
+ <Button size="sm" variant="outline" onClick={stop}><Square/>Stop</Button></div>}
+ <div hidden={!visible}>
  <Heading title="Live monitoring" subtitle="Inspect protective equipment on camera or in a recording.">
  {busy?<Badge value={phase}/>:<div className="segmented"><Link aria-current={!uploadMode?"page":undefined} onClick={switchMode} href="/monitor"><Video size={16}/>Webcam</Link><Link aria-current={uploadMode?"page":undefined} onClick={switchMode} href="/monitor?mode=upload"><Upload size={16}/>Video upload</Link></div>}</Heading>
  <ErrorBox error={offline} retry={reload}/><ErrorBox error={error}/>
@@ -160,12 +165,12 @@ export default function Monitor({visible}:{visible:boolean}){
  <section className="panel padded controls"><h2>{uploadMode?"Analyze a video":"Camera controls"}</h2>
  {uploadMode?<><label className="file"><FileVideo size={26}/><strong>{file?.name||"Choose a video"}</strong><small>MP4, MOV, AVI, MKV or WebM<br/>Up to {health?.upload_mb??200} MB</small><input aria-label="Choose a video" type="file" disabled={busy} accept="video/*,.mkv,.avi" onChange={e=>{selectFile(e.target.files?.[0]||null);fail("")}}/></label>
  {(busy||phase==="Complete")&&<div><progress max={100} value={phase==="Uploading"?undefined:progress??undefined}/><small>{phase} {phase!=="Uploading"&&progress!=null?progress+"%":""}</small></div>}</>:<>
- <label>Video input<select disabled={busy} value={selected} onChange={e=>setChoice(e.target.value)}><option value="default">Default webcam</option>{cameras?.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}{devices.filter(d=>!cameras?.some(c=>c.device_id===d.deviceId)).map((d,i)=><option value={"device:"+d.deviceId} key={d.deviceId}>{d.label||"Webcam "+(i+1)}</option>)}</select></label>
+ <label>Video input<select disabled={busy} value={selected} onChange={e=>setChoice({route,value:e.target.value})}><option value="default">Default webcam</option>{cameras?.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}{devices.filter(d=>!cameras?.some(c=>c.device_id===d.deviceId)).map((d,i)=><option value={"device:"+d.deviceId} key={d.deviceId}>{d.label||"Webcam "+(i+1)}</option>)}</select></label>
  <Button disabled={busy} onClick={scan} variant="outline"><RefreshCw/>Scan for cameras</Button></>}
  {busy?<Button variant="destructive" onClick={stop}><Square size={14}/>{uploadMode?"Cancel analysis":"Stop monitoring"}</Button>:<Button disabled={!!missing||!health||uploadMode&&!file} onClick={uploadMode?upload:start}><Play/>{uploadMode?"Analyze video":"Start monitoring"}</Button>}
  <small>{uploadMode?"The server deletes uploaded footage after processing.":"Your browser will request permission. Stopping releases the camera."} Incident images stay on this Mac.</small>
  </section>
  <section className="panel padded controls"><h2>Session summary</h2><div className="row">Workers in frame<strong>{result?.workers.length??"—"}</strong></div><div className="row">Incidents generated<strong>{result?.count??0}</strong></div><Button variant="outline" asChild><Link href="/incidents">Review incidents</Link></Button></section>
  </div></div>
- </div>
+ </div></>
 }
