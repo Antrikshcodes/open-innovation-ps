@@ -70,6 +70,8 @@ def gear_text(match, gear):
     if match["confidence"] is None:
         return gear + " ?"
     prefix = "No " if " not detected" in match["label"] else ""
+    if prefix and match.get("samples", 3) < 3:
+        return f"{prefix}{gear}? {match['confidence']:.0%}"
     return f"{prefix}{gear} {match['confidence']:.0%}"
 
 
@@ -141,7 +143,9 @@ def annotate(frame, people, machines, zones, *, credit_rows=0):
         high = (
             p["near"]
             or ALERT in (zone_colors[k] for k in p["zones"])
-            or (p["state"] == "violation" and " not detected" in p["helmet"]["label"])
+            or (p["state"] == "violation"
+                and p["helmet"].get("samples", 3) >= 3
+                and " not detected" in p["helmet"]["label"])
         )
         color = (
             ALERT
@@ -184,7 +188,8 @@ def annotate(frame, people, machines, zones, *, credit_rows=0):
         context = "  ZONE" if p["zones"] else ""
         if p["near"]:
             context += f"  NEAR M{p['near'][0]}"
-        title = f"W{p['track']}  {p['confidence']:.0%}" + context
+        state = {"compliant": "PPE OK", "violation": "PPE FLAG"}.get(p["state"], "PPE ?")
+        title = f"W{p['track']}  {p['confidence']:.0%}  {state}" + context
         detail = gear_text(p["helmet"], "Helmet") + "   " + gear_text(p["vest"], "Vest")
         workers.append((box, [title, detail], color))
     for args in workers + labels:

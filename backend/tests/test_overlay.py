@@ -41,6 +41,8 @@ def test_tag_uses_explicit_class_and_handles_tiny_frames():
     }
     assert gear_text(empty, "Vest") == "Vest ?"
     assert gear_text(negative, "Helmet") == "No Helmet 87%"
+    assert gear_text(dict(negative, samples=2), "Helmet") == "No Helmet? 87%"
+    assert gear_text(dict(negative, samples=3), "Helmet") == "No Helmet 87%"
     person = dict(
         track=3,
         bbox=(0, 0, 29, 58),
