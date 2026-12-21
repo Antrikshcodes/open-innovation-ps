@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import {
   Video,
@@ -37,6 +37,7 @@ const src = (result: Result) => "data:image/jpeg;base64," + result.preview;
 
 export default function Monitor({ visible }: { visible: boolean }) {
   const query = useSearchParams();
+  const router = useRouter();
   const { health, error: offline, reload } = useSystem();
   const { data: cameras } = useData<Camera[]>(
     visible ? "/api/cameras" : null,
@@ -54,6 +55,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
   const [progress, setProgress] = useState<number | null>(0);
   const [running, run] = useState<"camera" | "upload" | null>(null);
   const [training, setTraining] = useState(false);
+  const [sourceTab, rememberTab] = useState("");
   const [profile, setProfile] = useState("upload");
   const [threshold, distance] = useState(2.5);
   const [name, setName] = useState("");
@@ -70,6 +72,23 @@ export default function Monitor({ visible }: { visible: boolean }) {
   const selected =
     (choice.route === route ? choice.value : "") || route || "default";
   const busy = !!running;
+  const requestedTab =
+    query.get("mode") === "upload"
+      ? query.get("sample") === "1"
+        ? "sample"
+        : "upload"
+      : "camera:" + route;
+  // Navigating with Back or a sidebar link bypasses the mode buttons.
+  // Keep results on return to their source, never under a different input.
+  if (visible && !busy && sourceTab !== requestedTab) {
+    rememberTab(requestedTab);
+    setResult(null);
+    summarize(null);
+    phaseSet("Idle");
+    setName("");
+    fail("");
+    highlight(null);
+  }
   const missing = health?.model.state === "missing";
   const release = useCallback(() => {
     active.current?.abort();
@@ -374,8 +393,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
   const uploadMode = mode === "upload";
   const sampleMode =
     uploadMode &&
-    health?.demo &&
-    (busy ? training : query.get("sample") === "1");
+    (busy ? training : health?.demo && query.get("sample") === "1");
   const focused = result?.workers.find((w) => w.track === focus);
   const switchMode = () => {
     highlight(null);
@@ -491,7 +509,14 @@ export default function Monitor({ visible }: { visible: boolean }) {
               size="sm"
               onClick={() => {
                 setName(current.source);
-                setTraining(current.camera === "training");
+                const sampleJob = current.camera === "training";
+                rememberTab(sampleJob ? "sample" : "upload");
+                router.replace(
+                  sampleJob
+                    ? "/monitor?mode=upload&sample=1"
+                    : "/monitor?mode=upload",
+                );
+                setTraining(sampleJob);
                 setProfile(
                   current.camera === "training" ? "upload" : current.camera,
                 );
@@ -833,7 +858,7 @@ export default function Monitor({ visible }: { visible: boolean }) {
               ) : (
                 <Button
                   disabled={
-                    scanning ||
+                    (scanning && !uploadMode) ||
                     !!missing ||
                     !health ||
                     (uploadMode && (sampleMode ? !health?.sample_ready : !file))

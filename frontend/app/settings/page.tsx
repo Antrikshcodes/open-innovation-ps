@@ -14,7 +14,11 @@ import type { Access } from "@/components/auth";
 import { API, message, api, useData } from "@/lib/api";
 
 export default function Settings() {
-  const { data: access } = useData<Access>("/api/auth/status");
+  const {
+    data: access,
+    error: storageError,
+    reload: retryStorage,
+  } = useData<Access>("/api/auth/status");
   const { health, error, reload, interval, setRefresh } = useSystem();
   const [busy, set] = useState(false),
     [failure, fail] = useState("");
@@ -40,6 +44,7 @@ export default function Settings() {
           variant="outline"
           onClick={() => {
             fail("");
+            retryStorage();
             reload();
           }}
         >
@@ -47,7 +52,7 @@ export default function Settings() {
           Refresh status
         </Button>
       </Heading>
-      <ErrorBox error={error} />
+      <ErrorBox error={error || storageError} />
       <div className="settings-grid">
         <section className="panel padded controls">
           <h2>
@@ -62,7 +67,13 @@ export default function Settings() {
           <div className="row">
             Storage
             <strong>
-              {access?.storage === "supabase" ? "Supabase" : "Local SQLite"}
+              {!access
+                ? storageError
+                  ? "Unavailable"
+                  : "Checking…"
+                : access.storage === "supabase"
+                  ? "Supabase"
+                  : "Local SQLite"}
             </strong>
           </div>
           <div className="row">
