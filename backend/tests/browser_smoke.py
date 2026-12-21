@@ -195,6 +195,8 @@ def check():
         expect(outline).to_have_count(0)
         focus.click()
         expect(outline).to_be_visible()
+        expect(page.locator(".live-notice")).to_have_count(0)
+        expect(page.get_by_label("Timeline session")).to_be_visible()
         assert page.evaluate(fit), "Mobile timeline overflows"
         page.get_by_role("button", name="Next alert").click()
         page.get_by_role("button", name="Review alert").click()

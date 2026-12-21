@@ -1342,6 +1342,10 @@ input[type="range"] {
   background: #fff2e7;
   border-radius: 7px;
 }
+.live-status.review-update {
+  color: #873600;
+  background: #ffe3cc;
+}
 .live-status.online {
   background: #e9f6ef;
   color: #147553;
@@ -1752,8 +1756,6 @@ label:focus-within:has(input[type="file"]) {
   padding: 5px 18px;
   font-size: 13px;
   font-weight: 560;
-}
-.time-toolbar {
   flex-wrap: wrap;
 }
 .worker-focus {

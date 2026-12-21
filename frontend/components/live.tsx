@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Radio, X } from "lucide-react";
+import { Radio, X, TriangleAlert } from "lucide-react";
 import { API, type Incident, type Active } from "@/lib/api";
 import { Button } from "./ui/button";
 
@@ -11,7 +11,7 @@ type Snapshot = {
   active: Active[];
   changes: { kind: "created" | "updated"; incident: Incident }[];
 };
-export function Live() {
+export function Live({ reviewing }: { reviewing: boolean }) {
   const [state, status] = useState("Connecting");
   const [active, set] = useState<Active[]>([]);
   const [notice, notify] = useState<Incident | null>(null);
@@ -67,6 +67,23 @@ export function Live() {
       socket?.close();
     };
   }, []);
+  if (reviewing && notice) {
+    const label = "New alert · " + notice.type + " · " + notice.source;
+    return (
+      <div role="status">
+        <Link
+          className="live-status review-update"
+          href={"/incidents?id=" + notice.id}
+          aria-label={label}
+          title={label}
+          onClick={() => notify(null)}
+        >
+          <TriangleAlert size={15} />
+          <span>New alert</span>
+        </Link>
+      </div>
+    );
+  }
   return (
     <>
       <Link
