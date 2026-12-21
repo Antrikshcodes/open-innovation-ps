@@ -112,7 +112,7 @@ export function Sessions({ sessions }: { sessions: Active[] }) {
       {sessions.map((s) => (
         <Link
           className="entry flex-wrap"
-          href={"/incidents?session_id=" + s.id}
+          href={"/timeline?session=" + s.id}
           key={s.id}
         >
           <i className="dot green" />

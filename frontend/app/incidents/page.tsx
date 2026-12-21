@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronRight, Search, ShieldCheck } from "lucide-react";
@@ -65,7 +66,20 @@ function Register() {
       <Heading
         title="Incidents"
         subtitle="Review PPE, zone and proximity alerts with their evidence."
-      />
+      >
+        <Button asChild variant="outline">
+          <Link
+            href={
+              params.get("session_id")
+                ? "/timeline?session=" +
+                  encodeURIComponent(params.get("session_id")!)
+                : "/timeline"
+            }
+          >
+            View timeline
+          </Link>
+        </Button>
+      </Heading>
       {notice && (
         <div role="status" className="notice row">
           {notice}

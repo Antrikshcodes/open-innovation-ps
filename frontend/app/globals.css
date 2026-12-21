@@ -360,7 +360,7 @@ aside {
   margin: 14px 14px 11px;
   color: #89929e;
 }
-nav > div:nth-child(4) .nav-title {
+nav > div:nth-child(5) .nav-title {
   margin-top: 31px;
 }
 nav a,
@@ -538,7 +538,7 @@ main {
   .collapsed .server i {
     margin: 0;
   }
-  .collapsed nav > div:nth-child(4) {
+  .collapsed nav > div:nth-child(5) {
     margin-top: 20px;
   }
 }
@@ -1515,8 +1515,8 @@ textarea {
 nav a[aria-current] {
   box-shadow: inset 3px 0 var(--orange);
 }
-nav > div:nth-child(4) .nav-title,
-nav > div:nth-child(6) .nav-title {
+nav > div:nth-child(5) .nav-title,
+nav > div:nth-child(7) .nav-title {
   margin-top: 23px;
 }
 .tile > strong,

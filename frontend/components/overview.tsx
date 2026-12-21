@@ -110,7 +110,7 @@ export default function Overview({
       ) : (
         <Heading
           title="Safety overview"
-          subtitle="Real-time monitoring and site safety at a glance."
+          subtitle="Find missed risks in site footage, inspect the evidence and record your response."
         >
           <Button asChild variant="outline">
             <Link href="/monitor?mode=upload">
@@ -163,7 +163,7 @@ export default function Overview({
                 {[
                   ["/zones", "Set a boundary"],
                   ["/monitor?mode=upload", "Analyze clip"],
-                  ["/incidents", "Review"],
+                  ["/timeline", "Review evidence"],
                   ["/analytics", "See trends"],
                 ].map(([href, label], i) => (
                   <Link key={href} href={href}>

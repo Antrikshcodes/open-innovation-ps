@@ -11,6 +11,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
+  History,
   Video,
   TriangleAlert,
   Cctv,
@@ -38,6 +39,7 @@ const routes = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/monitor", label: "Live monitoring", icon: Video },
   { href: "/incidents", label: "Incidents", icon: TriangleAlert },
+  { href: "/timeline", label: "Risk timeline", icon: History },
   { href: "/cameras", label: "Cameras", icon: Cctv },
   { href: "/zones", label: "Restricted zones", icon: MapPinned },
   { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined },
@@ -160,11 +162,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <nav aria-label="Primary">
             {routes.map(({ href, label, icon: Icon }, i) => (
               <div key={href}>
-                {(i === 0 || i === 3 || i === 5) && (
+                {(i === 0 || i === 4 || i === 6) && (
                   <div className="nav-title">
                     {i === 0
                       ? "Operations"
-                      : i === 3
+                      : i === 4
                         ? "Site setup"
                         : "Insights & settings"}
                   </div>

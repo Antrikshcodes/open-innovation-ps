@@ -668,10 +668,10 @@ export default function Monitor({ visible }: { visible: boolean }) {
               {result && result.count > 0 && (
                 <Link
                   className="notice"
-                  href={"/incidents?session_id=" + result.session_id}
+                  href={"/timeline?session=" + result.session_id}
                 >
                   <TriangleAlert size={16} />
-                  {result.count} flagged · Inspect evidence →
+                  {result.count} flagged · Open risk timeline →
                 </Link>
               )}
               {result && (
