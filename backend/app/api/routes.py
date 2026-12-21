@@ -40,6 +40,8 @@ def router(repo, sessions):
     def health():
         return {
             "status": "online",
+            "demo": os.getenv("SITEGUARD_DEMO") == "1"
+            and os.getenv("SITEGUARD_STORAGE", "local") == "local",
             "assistant": bool(os.getenv("OPENAI_API_KEY")),
             "model": model.status(),
             "upload_mb": LIMIT // 1048576,

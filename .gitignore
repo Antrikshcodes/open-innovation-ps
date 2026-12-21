@@ -27,3 +27,19 @@ weights/
 *.mkv
 *.jpg
 *.jpeg
+
+
+# Local rehearsals, exports and partially downloaded weights
+*.partial
+*.m4v
+*.mjpeg
+*.mpg
+*.mpeg
+*.heic
+*.webp
+*.csv
+*.pdf
+*.pem
+*.key
+playwright-report/
+test-results/
