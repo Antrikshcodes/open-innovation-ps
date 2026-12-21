@@ -94,18 +94,35 @@ class Tracker:
         self.serial = 0
 
     def update(self, detections):
-        people = [
-            p for p in detections if p.label == "person" and p.score >= PERSON_CONF
-        ]
+        # A repeated box cannot create a second episode. Keep distinct silhouettes.
+        people = []
+        candidates = sorted(
+            (p for p in detections if p.label == "person" and p.score >= PERSON_CONF),
+            key=lambda p: -p.score,
+        )
+        for person in candidates:
+            if all(overlap(person.box, p.box) < 0.97 for p in people):
+                people.append(person)
+        people.sort(key=detections.index)
         assigned = {}
         matches = sorted(
             (
-                (tr.affinity(p.box), key, i)
+                (tr.affinity(p.box) * (1 - 0.06 * tr.missed), key, i)
                 for key, tr in self.tracks.items()
                 for i, p in enumerate(people)
             ),
             reverse=True,
         )
+        # Don't carry a two-sample streak through a crossing with two viable IDs.
+        contested = set()
+        best = {}
+        for score, key, i in matches:
+            if score < 0.35:
+                break
+            for side in (("track", key), ("box", i)):
+                top, owner, index = best.setdefault(side, (score, key, i))
+                if score >= top - 0.05 and (score, key, i) != (top, owner, index):
+                    contested.update((index, i))
         used = set()
         for score, key, i in matches:
             if score >= 0.35 and key not in used and i not in assigned:
@@ -126,6 +143,8 @@ class Tracker:
                 assigned[i] = self.tracks[self.serial]
             tr = assigned[i]
             tr.measure(p.box)
+            if i in contested:
+                tr.streak.clear()
             row = {"track": tr.id, "bbox": p.box, "confidence": p.score, "alerts": []}
             for gear in ("helmet", "vest"):
                 candidates = []
