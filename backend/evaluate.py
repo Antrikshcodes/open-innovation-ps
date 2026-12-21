@@ -82,13 +82,26 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--validation", action="store_true", help="Use RF100 validation data")
+    source.add_argument("--trajectories", action="store_true", help="Score labeled work-site tracks")
+    source.add_argument("--sard", action="store_true", help="Run SARD clips through the full pipeline")
     source.add_argument("--videos", action="store_true", help="Evaluate temporal behavior instead")
     args = parser.parse_args()
     detector = Detector()
     detector.load()
     output = dict(host=platform.platform(), opencv=cv2.__version__,
                   revision=REVISION, model=detector.status())
-    if args.videos:
+    if args.trajectories:
+        from evaluation.sard import clip
+        from evaluation.trajectories import trajectory
+
+        paths = {"clip0": verify(next(fixtures(videos=True))),
+                 "ladder": clip("ladder"), "saw": clip("saw")}
+        output["trajectories"] = {key: trajectory(key, path, detector) for key, path in paths.items()}
+    elif args.sard:
+        from evaluation.sard import MEMBERS, clip
+
+        output["motion"] = {key: motion(detector, clip(key)) for key in MEMBERS}
+    elif args.videos:
         output["motion"] = {entry[0].name: motion(detector, verify(entry))
                             for entry in fixtures(videos=True)}
     else:
