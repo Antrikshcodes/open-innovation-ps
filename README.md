@@ -29,7 +29,7 @@ On 90 labeled RF100 test images, the CPU detector matched 200 of 214 people, 163
 | Present in three minutes | [Speaker script](docs/pitch/3-minute-pitch.md) and [submission descriptions](docs/pitch/submission-description.md) |
 | Run the product locally | [One-command stage checklist](docs/demo-readiness-checklist.md) and [2:40 live walkthrough](docs/pitch/live-demo-script.md) |
 | Inspect the engineering | [Feature matrix](docs/pitch/feature-matrix.md) and [architecture diagram](docs/pitch/architecture-explanation.md) |
-| Check release readiness | [MVP acceptance](docs/mvp-acceptance-report.md) and [verified browser run](https://github.com/Antrikshcodes/open-innovation-ps/actions/runs/50872548733) |
+| Check release readiness | [MVP acceptance](docs/mvp-acceptance-report.md) and [verified browser run](https://github.com/Antrikshcodes/open-innovation-ps/actions/runs/50876725487) |
 | Challenge a claim | [Evidence audit](docs/pitch/claims-and-evidence.md) and [57 judge questions](docs/pitch/judge-qa.md) |
 
 ## Why SiteGuard

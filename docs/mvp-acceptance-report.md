@@ -2,9 +2,17 @@
 
 **Decision** — Suitable for a supervised demonstration of evidence review. Unattended compliance enforcement remains outside the validated scope. A person without an alert may have been missed. Review [measured recall and context errors](cv-evaluation.md) before presenting.
 
-## Release checks
+## Experimental PPE recheck
 
-Final software revision [c925c41](https://github.com/Antrikshcodes/open-innovation-ps/commit/c925c41) passed [GitHub Actions](https://github.com/Antrikshcodes/open-innovation-ps/actions/runs/50872548733). The optional hosted Mac job is manual. Local tests ran on macOS arm64. The local HTTP rehearsal used the production Next.js build, isolated demo, OpenCV CPU, no cloud credentials and three unmodified public WebM uploads. The final decoder allocation change was checked by repeating the image and motion evaluations. Counts and confusion matrix were unchanged.
+[Revision 2b3d3b4](https://github.com/Antrikshcodes/open-innovation-ps/commit/2b3d3b4) passed [CI with the new upload selector](https://github.com/Antrikshcodes/open-innovation-ps/actions/runs/50876725487). Local and CI runs each passed 125 backend tests with one database skip and 12 frontend tests. The separate CI PostgreSQL test passed. The production build, formatting, lint, TypeScript and Chromium workflow passed. The manual hosted Mac job was skipped.
+
+The local HTTP rehearsal submitted the same 13-sample ladder recording in standard, recheck and standard mode. Helmet observations were 0, 9 and 0 respectively. Each run reported 16 uncertain worker observations, no compliance decisions and no incidents. The demo reset succeeded. This verifies that rechecking is scoped to the upload.
+
+The [model comparison](ppe-comparison.md) records small recall gains and an extra false missing-vest cue. The [worker-level video check](worksite-video-evaluation.md) found no sustained missing-PPE alert on the labeled subjects. Keep the second pass optional and require manual review.
+
+## Standard profile release checks
+
+Baseline software revision [c925c41](https://github.com/Antrikshcodes/open-innovation-ps/commit/c925c41) passed [GitHub Actions](https://github.com/Antrikshcodes/open-innovation-ps/actions/runs/50872548733). The optional hosted Mac job is manual. Local tests ran on macOS arm64. The local HTTP rehearsal used the production Next.js build, isolated demo, OpenCV CPU, no cloud credentials and three unmodified public WebM uploads. The final decoder allocation change was checked by repeating the image and motion evaluations. Counts and confusion matrix were unchanged.
 
 | Requirement | Verified outcome |
 | --- | --- |
